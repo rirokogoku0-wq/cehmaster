@@ -660,6 +660,20 @@
   <!-- Контейнер уведомлений (тостов) -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+  <!-- Настройки Firebase (используются на GitHub Pages и при запуске локально) -->
+  <script>
+    if (!window.__firebase_config) {
+      window.__firebase_config = {
+        apiKey: "AIzaSyCwW1a-clojupvaHWN7AkD-vGVtWhsrODo",
+        authDomain: "cehmaster-610c6.firebaseapp.com",
+        projectId: "cehmaster-610c6",
+        storageBucket: "cehmaster-610c6.firebasestorage.app",
+        messagingSenderId: "228734048903",
+        appId: "1:228734048903:web:0de4131b1b362863f9b622"
+      };
+    }
+  </script>
+
   <!-- Основная логика приложения + Firebase -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2404,7 +2418,7 @@
           <form data-add-material-form class="p-4 bg-slate-50/80 border-t border-[#e2e8f0] flex flex-col sm:flex-row gap-2.5">
             <input name="name" type="text" required placeholder="Наименование материала" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
             <input name="quantity" type="number" step="any" min="0.001" value="1" required placeholder="Кол-во" class="w-full sm:w-28 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
-            <select name="unit" class="w-full sm:w-28 px-3 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
+            <select name="unit" class="w-full sm:w-28 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
               ${UNITS.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}
             </select>
             <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shrink-0 transition-colors">Добавить</button>
