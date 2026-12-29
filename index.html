@@ -1,0 +1,3486 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЦехМастер — Управление производством</title>
+
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script id="tailwind-cdn" src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function configureTailwind() {
+      const config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            },
+          },
+        },
+      };
+
+      if (window.tailwind) {
+        window.tailwind.config = config;
+      } else {
+        const tailwindScript = document.getElementById('tailwind-cdn');
+        if (tailwindScript) {
+          tailwindScript.addEventListener('load', function () {
+            if (window.tailwind) {
+              window.tailwind.config = config;
+            }
+          });
+        }
+      }
+    })();
+  </script>
+
+  <!-- SheetJS (XLSX) для загрузки, выгрузки и создания шаблона Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Аккуратный скроллбар для боковой панели и таблиц */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Плавное появление модальных окон */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98) translateY(4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.16s ease-out forwards;
+    }
+
+    /* Стили для печати списков изделий и деталей */
+    #print-area {
+      display: none;
+    }
+    @media print {
+      @page {
+        margin: 12mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #app,
+      #auth-screen,
+      #drawer-chat,
+      #toast-container,
+      [id^="modal-"] {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        font-family: 'Inter', system-ui, -apple-system, Arial, sans-serif;
+        color: #0f172a;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 8px;
+      }
+      .print-title {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 0;
+      }
+      .print-subtitle {
+        font-size: 13px;
+        color: #334155;
+        margin-top: 2px;
+      }
+      .print-meta {
+        text-align: right;
+        font-size: 11px;
+        color: #475569;
+        white-space: nowrap;
+      }
+      .print-params {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+      .print-params td {
+        border: 1px solid #cbd5e1;
+        padding: 4px 8px;
+        font-size: 11px;
+        vertical-align: top;
+      }
+      .print-params .param-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        color: #64748b;
+        display: block;
+      }
+      .print-params .param-value {
+        font-weight: 600;
+        color: #0f172a;
+      }
+      .print-note {
+        margin-top: 10px;
+        padding: 7px 10px;
+        border: 2px solid #dc2626;
+        background: #fef2f2 !important;
+        color: #991b1b;
+        font-weight: 700;
+        white-space: pre-wrap;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-section {
+        margin-top: 16px;
+      }
+      .print-section-title {
+        font-size: 14px;
+        font-weight: 700;
+        margin: 0 0 6px 0;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .print-table thead {
+        display: table-header-group;
+      }
+      .print-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .print-table th,
+      .print-table td {
+        border: 1px solid #334155;
+        padding: 6px 10px;
+        text-align: left;
+      }
+      .print-table th {
+        background: #f1f5f9 !important;
+        font-weight: 700;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-table th.idx,
+      .print-table td.idx {
+        width: 38px;
+        text-align: center;
+      }
+      .print-table th.num,
+      .print-table td.num {
+        width: 120px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .print-table tfoot td {
+        font-weight: 700;
+        background: #f8fafc !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 min-h-screen overflow-x-hidden">
+
+  <!-- Экран входа по логину и паролю -->
+  <div id="auth-screen" class="fixed inset-0 z-50 bg-slate-100 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-2xl border border-[#e2e8f0] shadow-xl p-6 sm:p-7 space-y-6 animate-fade-in">
+      <div class="flex flex-col items-center text-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-[#2563eb] text-white flex items-center justify-center shadow-sm">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+            <path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">ЦехМастер</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Войдите под своим логином и паролем</p>
+        </div>
+      </div>
+
+      <form id="form-login" class="space-y-4">
+        <div>
+          <label for="login-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Логин</label>
+          <input id="login-input" type="text" required autocomplete="username" placeholder="Введите логин" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+        </div>
+        <div>
+          <label for="password-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Пароль</label>
+          <input id="password-input" type="password" required autocomplete="current-password" placeholder="Введите пароль" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+        </div>
+        <div id="auth-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition-all">
+          Войти
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Корневой контейнер приложения -->
+  <div id="app" class="hidden min-h-screen relative">
+    <!-- Затемнение для мобильного меню -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Боковая панель -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-80 max-w-[88vw] bg-white border-r border-[#e2e8f0] flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:h-screen lg:sticky lg:top-0 transition-transform duration-200 ease-out">
+      <!-- Шапка боковой панели -->
+      <div class="p-4 border-b border-[#e2e8f0] flex items-center justify-between gap-2">
+        <button id="btn-home" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none">
+          <div class="w-9 h-9 rounded-xl bg-[#2563eb] text-white flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+              <path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>
+            </svg>
+          </div>
+          <div>
+            <div class="text-base font-bold tracking-tight text-slate-900 leading-tight">ЦехМастер</div>
+            <div class="text-[11px] font-medium text-slate-500">Управление производством</div>
+          </div>
+        </button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-action="open-notifications" class="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors" title="Уведомления" aria-label="Уведомления">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            </svg>
+            <span class="notif-badge hidden absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-4 text-center tabular-nums">0</span>
+          </button>
+          <button id="btn-close-sidebar" type="button" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Закрыть меню">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Действия и фильтры -->
+      <div class="p-3.5 space-y-3 border-b border-[#e2e8f0]">
+        <button id="btn-new-order" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-all">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"/><path d="M12 5v14"/>
+          </svg>
+          <span>Новый заказ</span>
+        </button>
+
+        <!-- Поиск -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input id="search-input" type="text" placeholder="Поиск по номеру, клиенту, цвету..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-[#e2e8f0] rounded-xl placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15 transition-all" />
+        </div>
+
+        <!-- Фильтры по статусу -->
+        <div id="status-filters" class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
+          <button type="button" data-filter="all" class="filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap">Все</button>
+          <button type="button" data-filter="in_progress" class="filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap">В работе</button>
+          <button type="button" data-filter="done" class="filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap">Готово</button>
+          <button type="button" data-filter="shipped" class="filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap">Отгружен</button>
+        </div>
+
+        <!-- Сортировка списка заказов -->
+        <div class="flex items-center gap-1.5">
+          <select id="sort-select" aria-label="Сортировка заказов" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-[#e2e8f0] rounded-xl text-slate-700 focus:outline-none focus:bg-white focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15 transition-all">
+            <option value="created">Сначала новые</option>
+            <option value="number">По номеру заказа</option>
+            <option value="dueDate">По дате отгрузки</option>
+            <option value="client">По заказчику</option>
+          </select>
+          <button id="btn-sort-dir" type="button" title="Изменить направление сортировки" aria-label="Изменить направление сортировки" class="p-1.5 rounded-xl border border-[#e2e8f0] bg-slate-50 hover:bg-white text-slate-600 hover:text-slate-900 transition-colors shrink-0">
+            <svg id="sort-dir-icon" class="w-4 h-4 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="M11 12h4"/><path d="M11 16h7"/><path d="M11 20h10"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Список заказов -->
+      <div id="orders-list" class="flex-1 overflow-y-auto p-3 space-y-2">
+        <!-- Заполняется из JS -->
+      </div>
+
+      <!-- Нижняя панель: синхронизация и текущий пользователь -->
+      <div class="p-3.5 border-t border-[#e2e8f0] bg-slate-50/70 space-y-2.5">
+        <div id="sync-indicator" class="flex items-center gap-2 text-xs font-medium text-slate-600 px-1">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Подключение к облаку...</span>
+        </div>
+        <div id="sidebar-user-box"></div>
+      </div>
+    </aside>
+
+    <!-- Основная рабочая область -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Мобильная верхняя панель -->
+      <header class="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#e2e8f0] px-4 py-3 flex items-center justify-between gap-3">
+        <button id="btn-open-sidebar" type="button" class="p-2 -ml-2 rounded-xl text-slate-700 hover:bg-slate-100" aria-label="Открыть меню">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>
+        </button>
+        <div class="font-bold text-slate-900 truncate" id="mobile-header-title">ЦехМастер</div>
+        <div class="flex items-center gap-0.5 -mr-2">
+          <button type="button" data-action="open-notifications" class="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label="Уведомления">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            </svg>
+            <span class="notif-badge hidden absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-4 text-center tabular-nums">0</span>
+          </button>
+          <button id="btn-mobile-new-order" type="button" class="p-2 rounded-xl text-[#2563eb] hover:bg-blue-50" aria-label="Новый заказ">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/><path d="M12 5v14"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Контент -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        <!-- Заполняется из JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Создание / Редактирование заказа -->
+  <div id="modal-order" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between shrink-0">
+        <h3 id="modal-order-title" class="text-base font-bold text-slate-900">Новый заказ</h3>
+        <button type="button" data-close-modal="modal-order" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-order" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="order-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="order-number" class="block text-xs font-semibold text-slate-700 mb-1.5">Номер заказа *</label>
+            <input id="order-number" type="text" required placeholder="Например, ЗК-2026-003" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+          </div>
+          <div>
+            <label for="order-client-select" class="block text-xs font-semibold text-slate-700 mb-1.5">Клиент / заказчик *</label>
+            <select id="order-client-select" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
+              <option value="">Выберите клиента...</option>
+              <option value="Еврасистемс">Еврасистемс</option>
+              <option value="Нортон (Ликон)">Нортон (Ликон)</option>
+              <option value="Прадекс">Прадекс</option>
+              <option value="__custom__">Ввести вручную...</option>
+            </select>
+            <input id="order-client" type="text" placeholder="Введите клиента вручную" class="hidden mt-2 w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+          </div>
+        </div>
+
+        <!-- Основные производственные параметры заказа -->
+        <div class="pt-3 border-t border-slate-100 space-y-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Параметры заказа</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="order-type-select" class="block text-xs font-semibold text-slate-700 mb-1.5">Тип</label>
+              <select id="order-type-select" class="w-full px-3.5 py-2.5 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
+                <option value="">— Не выбрано —</option>
+                <option value="Внутрипольный">Внутрипольный</option>
+                <option value="Напольный">Напольный</option>
+                <option value="Настенный">Настенный</option>
+                <option value="__custom__">Ввести вручную...</option>
+              </select>
+              <input id="order-type" type="text" placeholder="Введите тип вручную" class="hidden mt-2 w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            </div>
+            <div>
+              <label for="order-color" class="block text-xs font-semibold text-slate-700 mb-1.5">Цвет</label>
+              <input id="order-color" type="text" placeholder="Например, RAL 7035 / Белый" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            </div>
+            <div>
+              <label for="order-edge" class="block text-xs font-semibold text-slate-700 mb-1.5">Кант</label>
+              <input id="order-edge" type="text" placeholder="Например, Чёрный / Анодированный" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            </div>
+            <div>
+              <label for="order-grille-select" class="block text-xs font-semibold text-slate-700 mb-1.5">Решетка</label>
+              <select id="order-grille-select" class="w-full px-3.5 py-2.5 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
+                <option value="">— Не выбрано —</option>
+                <option value="НЕТ">НЕТ</option>
+                <option value="__custom__">Ввести вручную...</option>
+              </select>
+              <input id="order-grille" type="text" placeholder="Введите тип решетки вручную" class="hidden mt-2 w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+              <p class="text-[11px] text-slate-400 mt-1">Любое значение кроме «НЕТ» добавит операцию «Изготовление решеток»</p>
+            </div>
+            <div>
+              <label for="order-total-qty" class="block text-xs font-semibold text-slate-700 mb-1.5">Общее количество</label>
+              <input id="order-total-qty" type="number" min="1" step="1" placeholder="Например, 10" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            </div>
+            <div>
+              <label for="order-due" class="block text-xs font-semibold text-slate-700 mb-1.5">Дата отгрузки / срок (необяз.)</label>
+              <input id="order-due" type="date" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="order-note" class="block text-xs font-semibold text-slate-700 mb-1.5">Примечание / комментарий</label>
+          <textarea id="order-note" rows="2" placeholder="Дополнительные требования, особенности отгрузки..." class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15 resize-none"></textarea>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="modal-order" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2563eb] hover:bg-blue-700 text-white shadow-sm">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Добавление / Редактирование изделия -->
+  <div id="modal-product" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <h3 id="modal-product-title" class="text-base font-bold text-slate-900">Добавить изделие</h3>
+        <button type="button" data-close-modal="modal-product" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-product" class="p-5 space-y-4">
+        <input type="hidden" id="product-id" />
+        <div>
+          <label for="product-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Наименование изделия *</label>
+          <input id="product-name" type="text" required placeholder="Например, Конвектор ВК-100-1500" class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+        </div>
+        <div>
+          <label for="product-qty" class="block text-xs font-semibold text-slate-700 mb-1.5">Количество (шт.) *</label>
+          <input id="product-qty" type="number" min="1" step="1" value="1" required class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="modal-product" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2563eb] hover:bg-blue-700 text-white shadow-sm">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Подтверждение действия -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-sm overflow-hidden animate-fade-in">
+      <div class="p-5 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div id="confirm-icon" class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0 space-y-1">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900 leading-snug">Подтвердите действие</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+          </div>
+        </div>
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="modal-confirm" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+          <button type="button" id="btn-confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm">Удалить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Выбор режима импорта из Excel -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Загрузка из Excel</h3>
+        <button type="button" data-close-modal="modal-import" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="import-message" class="text-sm text-slate-600 leading-relaxed"></p>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modal-import" class="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+          <button type="button" id="btn-import-replace" class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800">Заменить</button>
+          <button type="button" id="btn-import-append" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2563eb] hover:bg-blue-700 text-white shadow-sm">Добавить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Комментарий к операции -->
+  <div id="modal-op-comment" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Комментарий к операции</h3>
+        <button type="button" data-close-modal="modal-op-comment" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-op-comment" class="p-5 space-y-4">
+        <input type="hidden" id="op-comment-id" />
+        <div id="op-comment-name" class="text-sm font-semibold text-slate-700 bg-slate-50 border border-[#e2e8f0] rounded-xl px-3.5 py-2.5"></div>
+        <div>
+          <label for="op-comment-text" class="block text-xs font-semibold text-slate-700 mb-1.5">Текст комментария</label>
+          <textarea id="op-comment-text" rows="3" placeholder="Например, особенности резки, номер партии краски, замечания мастера..." class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15 resize-none"></textarea>
+        </div>
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <button type="button" id="btn-clear-op-comment" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 hidden">Очистить</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="modal-op-comment" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#2563eb] hover:bg-blue-700 text-white shadow-sm">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Отметка об отгрузке -->
+  <div id="modal-ship" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-sm overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <h3 id="modal-ship-title" class="text-base font-bold text-slate-900">Отгрузка заказа</h3>
+        <button type="button" data-close-modal="modal-ship" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="form-ship" class="p-5 space-y-4">
+        <p id="modal-ship-subtitle" class="text-sm text-slate-600 leading-relaxed"></p>
+        <div>
+          <label for="ship-date" class="block text-xs font-semibold text-slate-700 mb-1.5">Дата отгрузки *</label>
+          <input id="ship-date" type="date" required class="w-full px-3.5 py-2.5 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-500/15" />
+        </div>
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <button type="button" id="btn-unship-order" class="hidden px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors">Снять отметку</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="modal-ship" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+            <button type="submit" id="btn-ship-save" class="px-4 py-2 rounded-xl text-sm font-semibold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors">Отгрузить</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Выбор списка для печати -->
+  <div id="modal-print" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-sm overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Печать списков</h3>
+        <button type="button" data-close-modal="modal-print" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="modal-print-subtitle" class="text-sm text-slate-600"></p>
+        <div class="space-y-2 pt-1">
+          <button type="button" id="btn-print-products" class="w-full px-4 py-3 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between gap-2 text-left transition-colors">
+            <span class="text-sm font-semibold text-slate-900">Список изделий</span>
+            <span id="print-count-products" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">0 поз.</span>
+          </button>
+          <button type="button" id="btn-print-parts" class="w-full px-4 py-3 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between gap-2 text-left transition-colors">
+            <span class="text-sm font-semibold text-slate-900">Список деталей</span>
+            <span id="print-count-parts" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">0 поз.</span>
+          </button>
+          <button type="button" id="btn-print-both" class="w-full px-4 py-3 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold text-center shadow-sm transition-colors">
+            Изделия и детали вместе
+          </button>
+        </div>
+        <div class="pt-1 flex justify-end">
+          <button type="button" data-close-modal="modal-print" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Уведомления -->
+  <div id="modal-notifications" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-bold text-slate-900">Уведомления</h3>
+          <span class="notif-badge hidden min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold leading-5 text-center tabular-nums">0</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-mark-all-read" class="hidden px-2.5 py-1 rounded-lg text-xs font-semibold text-[#2563eb] hover:bg-blue-50 transition-colors">Прочитать все</button>
+          <button type="button" data-close-modal="modal-notifications" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="notifications-list" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+    </div>
+  </div>
+
+  <!-- Выдвижной чат внутри заказа -->
+  <div id="drawer-chat" class="fixed inset-0 z-50 hidden justify-end bg-slate-900/40 backdrop-blur-[1px]">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl border-l border-[#e2e8f0] flex flex-col animate-fade-in">
+      <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 id="chat-order-title" class="text-base font-bold text-slate-900 truncate">Чат по заказу</h3>
+          <p id="chat-order-subtitle" class="text-xs text-slate-500 truncate mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-close-chat" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0" aria-label="Закрыть чат">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/70"></div>
+      <form id="form-chat" class="p-3.5 border-t border-[#e2e8f0] bg-white flex items-end gap-2 shrink-0">
+        <textarea id="chat-input" rows="2" placeholder="Написать сообщение..." class="flex-1 px-3.5 py-2 text-sm border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15 resize-none max-h-32"></textarea>
+        <button type="submit" class="p-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white shadow-sm shrink-0 transition-colors" title="Отправить (Enter)" aria-label="Отправить">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Скрытый input для выбора файла Excel -->
+  <input id="excel-import-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+
+  <!-- Область для печати (видна только при печати) -->
+  <div id="print-area" aria-hidden="true"></div>
+
+  <!-- Контейнер уведомлений (тостов) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Основная логика приложения + Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. КОНСТАНТЫ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // =========================================================================
+
+    const UNITS = ['шт', 'м', 'м²', 'кг', 'л', 'компл.'];
+    const LOCAL_STORAGE_KEY = 'cekhmaster_orders_v1';
+    const SEED_FLAG_KEY = 'cekhmaster_seeded_v1';
+    const SESSION_LOGIN_KEY = 'cekhmaster_session_login_v1';
+
+    // Список сотрудников для входа
+    const USERS = [
+      { login: '1111', password: '1111', name: 'Кудряшов Арсений' },
+      { login: '2222', password: '2222', name: 'Семиков Максим' },
+      { login: '3333', password: '3333', name: 'Попов Виктор' },
+      { login: '4444', password: '4444', name: 'Фатеева Анна' },
+      { login: '5555', password: '5555', name: 'Апанасенко Кирилл' },
+      { login: '7777', password: '7777', name: 'Апанасенко Виктор' },
+      { login: '8888', password: '8888', name: 'Семиков Дмитрий' },
+    ];
+
+    // Настройки комбинированных полей (выбор из списка или ввод вручную)
+    const COMBO_CUSTOM_VALUE = '__custom__';
+    const COMBO_FIELDS = {
+      'order-client': { presets: ['Еврасистемс', 'Нортон (Ликон)', 'Прадекс'], required: true },
+      'order-type': { presets: ['Внутрипольный', 'Напольный', 'Настенный'], required: false },
+      'order-grille': { presets: ['НЕТ'], required: false },
+    };
+
+    // Базовый перечень операций техкарты (с условной операцией «Изготовление решеток» перед «Упаковкой»)
+    const BASE_OPERATIONS_BEFORE_PACK = [
+      'Лазерная резка',
+      'Гибка листового металла',
+      'Сборка корпуса',
+      'Покраска корпуса',
+      'Изготовление ТО',
+      'Покраска ТО',
+      'Окантовка',
+      'Изготовление коробок',
+      'Печать документации',
+    ];
+    const GRILLE_OPERATION_NAME = 'Изготовление решеток';
+    const PACK_OPERATION_NAME = 'Упаковка';
+
+    const state = {
+      orders: [],
+      notifications: [],
+      sessionUser: null,     // { login, name }
+      selectedOrderId: null,
+      chatOpen: false,
+      chatOrderId: null,
+      activeTab: 'techcard', // 'techcard' | 'products' | 'parts' | 'materials'
+      filter: 'all',         // 'all' | 'in_progress' | 'done' | 'shipped'
+      search: '',
+      sortBy: 'created',     // 'created' | 'number' | 'dueDate' | 'client'
+      sortDir: 'desc',       // 'asc' | 'desc'
+      syncStatus: 'connecting', // 'connecting' | 'synced' | 'saving' | 'local' | 'error'
+      loading: true,
+      pendingImport: null,   // { products: [], parts: [] }
+    };
+
+    let confirmCallback = null;
+    let notificationsInitialized = false;
+    const seenNotificationIds = new Set();
+
+    // Переменные Firebase
+    let appId = typeof window.__app_id === 'string' && window.__app_id.trim()
+      ? window.__app_id.trim()
+      : 'cekhmaster-default';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let useLocalFallback = false;
+    let hasAttemptedSeed = false;
+
+    // =========================================================================
+    // 2. УТИЛИТЫ
+    // =========================================================================
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatNumber(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return '0';
+      return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(num);
+    }
+
+    function getTodayYmd() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '—';
+      const str = String(dateStr).trim();
+      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+      if (match) {
+        return `${match[3]}.${match[2]}.${match[1]}`;
+      }
+      const d = new Date(str);
+      if (Number.isNaN(d.getTime())) return str;
+      return d.toLocaleDateString('ru-RU');
+    }
+
+    function formatDateTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function parseOptionalPositiveInt(raw) {
+      if (raw === null || raw === undefined || raw === '') return null;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return Math.round(n);
+    }
+
+    function parseExcelNumber(raw, fallback = 1) {
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        return raw > 0 ? raw : fallback;
+      }
+      const cleaned = String(raw ?? '').trim().replace(/\s+/g, '').replace(',', '.');
+      const parsed = parseFloat(cleaned);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+    }
+
+    // =========================================================================
+    // 3. ЛОГИКА ДАННЫХ И НОРМАЛИЗАЦИЯ ЗАКАЗОВ
+    // =========================================================================
+
+    function hasGrilleOperation(grille) {
+      const val = String(grille ?? '').trim().toUpperCase();
+      return val.length > 0 && val !== 'НЕТ';
+    }
+
+    function getExpectedOperationNames(grille) {
+      const list = [...BASE_OPERATIONS_BEFORE_PACK];
+      if (hasGrilleOperation(grille)) {
+        list.push(GRILLE_OPERATION_NAME);
+      }
+      list.push(PACK_OPERATION_NAME);
+      return list;
+    }
+
+    function syncOperations(existingOps, grille, legacyProducts = []) {
+      const byName = new Map();
+
+      // Сначала переносим устаревшие отметки с уровня изделий (если были)
+      if ((!Array.isArray(existingOps) || existingOps.length === 0) && Array.isArray(legacyProducts)) {
+        legacyProducts.forEach((prod) => {
+          if (!Array.isArray(prod?.operations)) return;
+          prod.operations.forEach((op) => {
+            const key = String(op?.name ?? '').trim().toLowerCase();
+            if (!key) return;
+            const prev = byName.get(key);
+            if (!prev || (!prev.done && op.done)) {
+              byName.set(key, {
+                id: op.id || uid('op'),
+                done: Boolean(op.done),
+                completedAt: op.done ? (op.completedAt || null) : null,
+                completedBy: op.done ? (String(op.completedBy ?? '').trim() || null) : null,
+                comment: String(op.comment ?? '').trim(),
+              });
+            }
+          });
+        });
+      }
+
+      if (Array.isArray(existingOps)) {
+        existingOps.forEach((op) => {
+          const key = String(op?.name ?? '').trim().toLowerCase();
+          if (!key) return;
+          byName.set(key, {
+            id: op.id || uid('op'),
+            done: Boolean(op.done),
+            completedAt: op.done ? (op.completedAt || null) : null,
+            completedBy: op.done ? (String(op.completedBy ?? '').trim() || null) : null,
+            comment: String(op.comment ?? '').trim(),
+          });
+        });
+      }
+
+      return getExpectedOperationNames(grille).map((name) => {
+        const key = name.toLowerCase();
+        const found = byName.get(key);
+        return {
+          id: found?.id || uid('op'),
+          name,
+          done: Boolean(found?.done),
+          completedAt: found?.done ? (found.completedAt || null) : null,
+          completedBy: found?.done ? (found.completedBy || null) : null,
+          comment: found?.comment || '',
+        };
+      });
+    }
+
+    function getPartQty(part) {
+      const val = Number(part?.quantity ?? part?.qty ?? part?.qtyPerUnit ?? 0);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    }
+
+    function getProductsTotalQty(order) {
+      const products = Array.isArray(order?.products) ? order.products : [];
+      return products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+    }
+
+    function getOrderStats(order) {
+      const ops = Array.isArray(order?.operations) ? order.operations : [];
+      const total = ops.length;
+      const done = ops.filter((o) => o.done).length;
+      const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+      const isShipped = Boolean(order?.shipped);
+      const isDone = total > 0 && done === total;
+
+      if (isShipped) {
+        return { total, done, percent, isShipped: true, isDone, status: 'shipped', label: 'Отгружен' };
+      }
+      if (isDone) {
+        return { total, done, percent, isShipped: false, isDone: true, status: 'done', label: 'Готово' };
+      }
+      return { total, done, percent, isShipped: false, isDone: false, status: 'in_progress', label: 'В работе' };
+    }
+
+    function normalizeOrder(raw) {
+      const rawProducts = Array.isArray(raw?.products) ? raw.products : [];
+      const products = rawProducts
+        .filter((p) => p && String(p.name ?? '').trim())
+        .map((p) => ({
+          id: p.id || uid('prod'),
+          name: String(p.name).trim(),
+          quantity: Math.max(1, Math.round(Number(p.quantity) || 1)),
+        }));
+
+      // Миграция деталей с уровня изделий (совместимость со старыми версиями)
+      let parts = [];
+      if (Array.isArray(raw?.parts)) {
+        parts = raw.parts
+          .filter((pt) => pt && String(pt.name ?? '').trim())
+          .map((pt) => ({
+            id: pt.id || uid('part'),
+            name: String(pt.name).trim(),
+            quantity: getPartQty(pt) || 1,
+          }));
+      } else {
+        rawProducts.forEach((p) => {
+          const pQty = Math.max(1, Number(p?.quantity) || 1);
+          if (!Array.isArray(p?.parts)) return;
+          p.parts.forEach((pt) => {
+            if (!pt || !String(pt.name ?? '').trim()) return;
+            const qty = pt.quantity !== undefined ? Number(pt.quantity) : (Number(pt.qtyPerUnit || pt.qty || 1) * pQty);
+            parts.push({
+              id: pt.id || uid('part'),
+              name: String(pt.name).trim(),
+              quantity: Number.isFinite(qty) && qty > 0 ? qty : 1,
+            });
+          });
+        });
+      }
+
+      // Миграция материалов с уровня изделий (совместимость со старыми версиями)
+      let materials = [];
+      if (Array.isArray(raw?.materials)) {
+        materials = raw.materials
+          .filter((m) => m && String(m.name ?? '').trim())
+          .map((m) => ({
+            id: m.id || uid('mat'),
+            name: String(m.name).trim(),
+            quantity: Number(m.quantity ?? m.qty ?? 1) || 1,
+            unit: String(m.unit ?? 'шт').trim() || 'шт',
+          }));
+      } else {
+        const agg = new Map();
+        rawProducts.forEach((p) => {
+          const pQty = Math.max(1, Number(p?.quantity) || 1);
+          if (!Array.isArray(p?.materials)) return;
+          p.materials.forEach((m) => {
+            const name = String(m?.name ?? '').trim();
+            if (!name) return;
+            const unit = String(m?.unit ?? 'шт').trim() || 'шт';
+            const qty = m.quantity !== undefined ? Number(m.quantity) : (Number(m.qtyPerUnit || m.qty || 1) * pQty);
+            const safeQty = Number.isFinite(qty) && qty > 0 ? qty : 1;
+            const key = `${name.toLowerCase()}__${unit.toLowerCase()}`;
+            if (agg.has(key)) {
+              agg.get(key).quantity += safeQty;
+            } else {
+              agg.set(key, { id: m.id || uid('mat'), name, quantity: safeQty, unit });
+            }
+          });
+        });
+        materials = Array.from(agg.values());
+      }
+
+      const grille = String(raw?.grille ?? '').trim();
+      const operations = syncOperations(raw?.operations, grille, rawProducts);
+
+      const messages = Array.isArray(raw?.messages)
+        ? raw.messages
+            .filter((m) => m && String(m.text ?? '').trim())
+            .map((m) => ({
+              id: m.id || uid('msg'),
+              text: String(m.text).trim(),
+              authorLogin: String(m.authorLogin ?? '').trim(),
+              authorName: String(m.authorName ?? '').trim() || 'Сотрудник',
+              createdAt: m.createdAt || new Date().toISOString(),
+              readBy: Array.isArray(m.readBy) ? m.readBy.map((x) => String(x)) : [],
+            }))
+        : [];
+
+      return {
+        id: raw?.id || uid('ord'),
+        number: String(raw?.number ?? '').trim() || 'Без номера',
+        client: String(raw?.client ?? '').trim() || 'Не указан',
+        type: String(raw?.type ?? '').trim(),
+        color: String(raw?.color ?? '').trim(),
+        edge: String(raw?.edge ?? '').trim(),
+        grille,
+        totalQuantity: parseOptionalPositiveInt(raw?.totalQuantity),
+        dueDate: String(raw?.dueDate ?? '').trim(),
+        note: String(raw?.note ?? '').trim(),
+        createdBy: String(raw?.createdBy ?? '').trim(),
+        shipped: Boolean(raw?.shipped),
+        shippedAt: raw?.shipped ? (String(raw?.shippedAt ?? '').trim() || getTodayYmd()) : '',
+        products,
+        parts,
+        materials,
+        operations,
+        messages,
+        createdAt: raw?.createdAt || new Date().toISOString(),
+        updatedAt: raw?.updatedAt || raw?.createdAt || new Date().toISOString(),
+      };
+    }
+
+    function sortOrders(orders) {
+      const dir = state.sortDir === 'asc' ? 1 : -1;
+      const copy = [...orders];
+
+      copy.sort((a, b) => {
+        if (state.sortBy === 'number') {
+          return dir * a.number.localeCompare(b.number, 'ru', { numeric: true, sensitivity: 'base' });
+        }
+        if (state.sortBy === 'client') {
+          return dir * a.client.localeCompare(b.client, 'ru', { sensitivity: 'base' });
+        }
+        if (state.sortBy === 'dueDate') {
+          const aHas = Boolean(a.dueDate);
+          const bHas = Boolean(b.dueDate);
+          if (!aHas && !bHas) return 0;
+          if (!aHas) return 1;  // Без даты всегда внизу
+          if (!bHas) return -1;
+          return dir * a.dueDate.localeCompare(b.dueDate);
+        }
+        // По дате создания
+        const aTime = new Date(a.createdAt || 0).getTime();
+        const bTime = new Date(b.createdAt || 0).getTime();
+        return dir * (aTime - bTime);
+      });
+
+      return copy;
+    }
+
+    function getFilteredOrders() {
+      const query = state.search.trim().toLowerCase();
+      const filtered = state.orders.filter((order) => {
+        const stats = getOrderStats(order);
+        if (state.filter !== 'all' && stats.status !== state.filter) return false;
+        if (!query) return true;
+        const haystack = [
+          order.number,
+          order.client,
+          order.type,
+          order.color,
+          order.edge,
+          order.grille,
+          order.note,
+        ].join(' ').toLowerCase();
+        return haystack.includes(query);
+      });
+      return sortOrders(filtered);
+    }
+
+    function createSeedOrders() {
+      const now = Date.now();
+      const addDays = (days) => {
+        const d = new Date(now + days * 86400000);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const order1 = normalizeOrder({
+        id: 'seed_ord_1',
+        number: 'ЗК-2026-001',
+        client: 'Еврасистемс',
+        type: 'Внутрипольный',
+        color: 'RAL 9005 (Чёрный)',
+        edge: 'Анодированный серебро',
+        grille: 'Алюминий рулонная',
+        totalQuantity: 6,
+        dueDate: addDays(5),
+        note: 'СРОЧНО! Проверить комплектность крепежа и приложить паспорта в каждую коробку.',
+        products: [
+          { id: uid('prod'), name: 'Конвектор ВК-100-1500', quantity: 4 },
+          { id: uid('prod'), name: 'Конвектор ВК-100-2000', quantity: 2 },
+        ],
+        parts: [
+          { id: uid('part'), name: 'Короб 1500 мм', quantity: 4 },
+          { id: uid('part'), name: 'Короб 2000 мм', quantity: 2 },
+          { id: uid('part'), name: 'Кронштейн теплообменника', quantity: 18 },
+          { id: uid('part'), name: 'Регулировочная ножка', quantity: 24 },
+        ],
+        materials: [
+          { id: uid('mat'), name: 'Лист оцинкованный 1,0 мм', quantity: 18.5, unit: 'м²' },
+          { id: uid('mat'), name: 'Краска порошковая RAL 9005', quantity: 2.4, unit: 'кг' },
+          { id: uid('mat'), name: 'Профиль алюминиевый для решетки', quantity: 32, unit: 'м' },
+        ],
+        createdAt: new Date(now - 3600000 * 5).toISOString(),
+      });
+
+      // Отметим первые 3 операции выполненными
+      order1.operations[0].done = true;
+      order1.operations[0].completedAt = new Date(now - 3600000 * 4).toISOString();
+      order1.operations[1].done = true;
+      order1.operations[1].completedAt = new Date(now - 3600000 * 3).toISOString();
+      order1.operations[2].done = true;
+      order1.operations[2].completedAt = new Date(now - 3600000 * 1.5).toISOString();
+      order1.operations[3].comment = 'Красить матовой шагренью';
+
+      const order2 = normalizeOrder({
+        id: 'seed_ord_2',
+        number: 'ЗК-2026-002',
+        client: 'Нортон (Ликон)',
+        type: 'Напольный',
+        color: 'RAL 9016 (Белый)',
+        edge: 'В цвет корпуса',
+        grille: 'НЕТ',
+        totalQuantity: 3,
+        dueDate: addDays(10),
+        note: '',
+        products: [
+          { id: uid('prod'), name: 'Конвектор НК-150-1200', quantity: 3 },
+        ],
+        parts: [
+          { id: uid('part'), name: 'Кожух 1200 мм', quantity: 3 },
+          { id: uid('part'), name: 'Боковая крышка левая/правая', quantity: 6 },
+        ],
+        materials: [
+          { id: uid('mat'), name: 'Лист х/к 1,2 мм', quantity: 7.2, unit: 'м²' },
+          { id: uid('mat'), name: 'Краска порошковая RAL 9016', quantity: 1.1, unit: 'кг' },
+        ],
+        createdAt: new Date(now - 3600000 * 24).toISOString(),
+      });
+
+      return [order1, order2];
+    }
+
+    // =========================================================================
+    // 4. FIREBASE И ЛОКАЛЬНОЕ ХРАНИЛИЩЕ
+    // =========================================================================
+
+    function setSyncStatus(status) {
+      state.syncStatus = status;
+      renderSyncIndicator();
+    }
+
+    function loadLocalOrders() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) {
+          if (!localStorage.getItem(SEED_FLAG_KEY)) {
+            const seeded = createSeedOrders();
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(seeded));
+            localStorage.setItem(SEED_FLAG_KEY, '1');
+            return seeded;
+          }
+          return [];
+        }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map(normalizeOrder);
+      } catch (err) {
+        console.error('Ошибка чтения localStorage:', err);
+        return [];
+      }
+    }
+
+    function persistLocalOrders(orders) {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(orders));
+        localStorage.setItem(SEED_FLAG_KEY, '1');
+      } catch (err) {
+        console.error('Ошибка записи в localStorage:', err);
+      }
+    }
+
+    function activateLocalFallback() {
+      useLocalFallback = true;
+      state.orders = loadLocalOrders();
+      state.loading = false;
+      setSyncStatus('local');
+      render();
+    }
+
+    function getOrdersCollectionRef() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+    }
+
+    function getNotificationsCollectionRef() {
+      return collection(db, 'artifacts', appId, 'public', 'data', 'notifications');
+    }
+
+    function normalizeNotification(raw) {
+      return {
+        id: raw?.id || uid('notif'),
+        type: raw?.type === 'order_done' ? 'order_done' : 'order_created',
+        orderId: String(raw?.orderId ?? '').trim(),
+        orderNumber: String(raw?.orderNumber ?? '').trim(),
+        title: String(raw?.title ?? '').trim() || 'Уведомление',
+        message: String(raw?.message ?? '').trim(),
+        authorLogin: String(raw?.authorLogin ?? '').trim(),
+        authorName: String(raw?.authorName ?? '').trim() || 'Система',
+        createdAt: raw?.createdAt || new Date().toISOString(),
+        readBy: Array.isArray(raw?.readBy) ? raw.readBy.map((x) => String(x)) : [],
+      };
+    }
+
+    function sortNotifications(list) {
+      return [...list].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    }
+
+    function getUnreadNotificationsCount() {
+      if (!state.sessionUser) return 0;
+      const login = state.sessionUser.login;
+      return state.notifications.filter((n) => !n.readBy.includes(login)).length;
+    }
+
+    async function createNotification({ type, order, title, message }) {
+      const notif = normalizeNotification({
+        id: uid('notif'),
+        type,
+        orderId: order?.id || '',
+        orderNumber: order?.number || '',
+        title,
+        message,
+        authorLogin: state.sessionUser?.login || '',
+        authorName: state.sessionUser?.name || 'Система',
+        createdAt: new Date().toISOString(),
+        readBy: [],
+      });
+
+      seenNotificationIds.add(notif.id);
+      state.notifications = sortNotifications([notif, ...state.notifications.filter((n) => n.id !== notif.id)]);
+      renderNotificationBadges();
+      renderNotificationsModal();
+
+      if (useLocalFallback || !db || !currentUser) return;
+
+      try {
+        await setDoc(doc(getNotificationsCollectionRef(), notif.id), notif);
+      } catch (err) {
+        console.error('Ошибка сохранения уведомления:', err);
+      }
+    }
+
+    async function markNotificationRead(notifId) {
+      if (!state.sessionUser) return;
+      const login = state.sessionUser.login;
+      const notif = state.notifications.find((n) => n.id === notifId);
+      if (!notif || notif.readBy.includes(login)) return;
+
+      notif.readBy = [...notif.readBy, login];
+      renderNotificationBadges();
+      renderNotificationsModal();
+
+      if (useLocalFallback || !db || !currentUser) return;
+
+      try {
+        await setDoc(doc(getNotificationsCollectionRef(), notif.id), notif);
+      } catch (err) {
+        console.error('Ошибка обновления уведомления:', err);
+      }
+    }
+
+    async function markAllNotificationsRead() {
+      if (!state.sessionUser) return;
+      const login = state.sessionUser.login;
+      const toUpdate = state.notifications.filter((n) => !n.readBy.includes(login));
+      if (toUpdate.length === 0) return;
+
+      toUpdate.forEach((n) => {
+        n.readBy = [...n.readBy, login];
+      });
+      renderNotificationBadges();
+      renderNotificationsModal();
+
+      if (useLocalFallback || !db || !currentUser) return;
+
+      try {
+        await Promise.all(
+          toUpdate.map((n) => setDoc(doc(getNotificationsCollectionRef(), n.id), n))
+        );
+      } catch (err) {
+        console.error('Ошибка отметки уведомлений прочитанными:', err);
+      }
+    }
+
+    async function initFirebase() {
+      let firebaseConfig = null;
+      try {
+        if (typeof window.__firebase_config === 'string' && window.__firebase_config.trim()) {
+          firebaseConfig = JSON.parse(window.__firebase_config);
+        } else if (window.__firebase_config && typeof window.__firebase_config === 'object') {
+          firebaseConfig = window.__firebase_config;
+        }
+      } catch (err) {
+        console.warn('Некорректный __firebase_config, переходим в локальный режим:', err);
+      }
+
+      if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        activateLocalFallback();
+        return;
+      }
+
+      try {
+        setSyncStatus('connecting');
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof window.__initial_auth_token === 'string' && window.__initial_auth_token.trim()) {
+          const cred = await signInWithCustomToken(auth, window.__initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        const colRef = getOrdersCollectionRef();
+        onSnapshot(
+          colRef,
+          async (snapshot) => {
+            if (snapshot.empty && !hasAttemptedSeed) {
+              hasAttemptedSeed = true;
+              const seeded = createSeedOrders();
+              try {
+                await Promise.all(
+                  seeded.map((ord) => setDoc(doc(colRef, ord.id), ord))
+                );
+                return;
+              } catch (seedErr) {
+                console.warn('Не удалось создать тестовые заказы в облаке:', seedErr);
+              }
+            }
+
+            hasAttemptedSeed = true;
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push(normalizeOrder({ id: docSnap.id, ...docSnap.data() }));
+            });
+            state.orders = list;
+            state.loading = false;
+            if (state.selectedOrderId && !list.some((o) => o.id === state.selectedOrderId)) {
+              state.selectedOrderId = null;
+            }
+            if (state.chatOpen && state.chatOrderId) {
+              const activeChatOrder = list.find((o) => o.id === state.chatOrderId);
+              if (!activeChatOrder) {
+                closeOrderChat();
+              } else {
+                markOrderChatRead(activeChatOrder);
+              }
+            }
+            setSyncStatus('synced');
+            render();
+          },
+          (error) => {
+            console.error('Ошибка подписки Firestore:', error);
+            activateLocalFallback();
+            showToast('Нет доступа к облаку — включён локальный режим', 'error');
+          }
+        );
+
+        const notifRef = getNotificationsCollectionRef();
+        onSnapshot(
+          notifRef,
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push(normalizeNotification({ id: docSnap.id, ...docSnap.data() }));
+            });
+            const sorted = sortNotifications(list);
+
+            if (notificationsInitialized && state.sessionUser) {
+              const login = state.sessionUser.login;
+              sorted.forEach((n) => {
+                if (!seenNotificationIds.has(n.id) && !n.readBy.includes(login) && n.authorLogin !== login) {
+                  showToast(`${n.title}`, n.type === 'order_done' ? 'success' : 'info');
+                }
+                seenNotificationIds.add(n.id);
+              });
+            } else {
+              sorted.forEach((n) => seenNotificationIds.add(n.id));
+              notificationsInitialized = true;
+            }
+
+            state.notifications = sorted;
+            renderNotificationBadges();
+            renderNotificationsModal();
+          },
+          (error) => {
+            console.error('Ошибка подписки на уведомления Firestore:', error);
+          }
+        );
+      } catch (err) {
+        console.error('Ошибка инициализации Firebase:', err);
+        activateLocalFallback();
+      }
+    }
+
+    async function saveOrder(order) {
+      const normalized = normalizeOrder({
+        ...order,
+        updatedAt: new Date().toISOString(),
+      });
+
+      const idx = state.orders.findIndex((o) => o.id === normalized.id);
+      if (idx >= 0) {
+        state.orders[idx] = normalized;
+      } else {
+        state.orders.unshift(normalized);
+      }
+      render();
+
+      if (useLocalFallback || !db || !currentUser) {
+        persistLocalOrders(state.orders);
+        setSyncStatus('local');
+        return;
+      }
+
+      try {
+        setSyncStatus('saving');
+        await setDoc(doc(getOrdersCollectionRef(), normalized.id), normalized);
+        setSyncStatus('synced');
+      } catch (err) {
+        console.error('Ошибка сохранения в Firestore:', err);
+        setSyncStatus('error');
+        showToast('Не удалось сохранить изменения в облако', 'error');
+      }
+    }
+
+    async function removeOrder(orderId) {
+      state.orders = state.orders.filter((o) => o.id !== orderId);
+      if (state.selectedOrderId === orderId) {
+        state.selectedOrderId = null;
+      }
+      if (state.chatOrderId === orderId) {
+        closeOrderChat();
+      }
+      render();
+
+      if (useLocalFallback || !db || !currentUser) {
+        persistLocalOrders(state.orders);
+        setSyncStatus('local');
+        return;
+      }
+
+      try {
+        setSyncStatus('saving');
+        await deleteDoc(doc(getOrdersCollectionRef(), orderId));
+        setSyncStatus('synced');
+      } catch (err) {
+        console.error('Ошибка удаления из Firestore:', err);
+        setSyncStatus('error');
+        showToast('Не удалось удалить заказ из облака', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 5. UI-ПОМОЩНИКИ И МОДАЛЬНЫЕ ОКНА
+    // =========================================================================
+
+    function getUserInitials(name) {
+      const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return '?';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+
+    function loadSessionUser() {
+      try {
+        const savedLogin = sessionStorage.getItem(SESSION_LOGIN_KEY);
+        if (!savedLogin) return;
+        const found = USERS.find((u) => u.login === savedLogin);
+        if (found) {
+          state.sessionUser = { login: found.login, name: found.name };
+        }
+      } catch (err) {
+        console.warn('Не удалось прочитать sessionStorage:', err);
+      }
+    }
+
+    function saveSessionUser(user) {
+      try {
+        if (user) {
+          sessionStorage.setItem(SESSION_LOGIN_KEY, user.login);
+        } else {
+          sessionStorage.removeItem(SESSION_LOGIN_KEY);
+        }
+      } catch (err) {
+        console.warn('Не удалось сохранить sessionStorage:', err);
+      }
+    }
+
+    function renderAuthState() {
+      const authScreen = document.getElementById('auth-screen');
+      const appEl = document.getElementById('app');
+      const isLoggedIn = Boolean(state.sessionUser);
+      if (authScreen) {
+        authScreen.classList.toggle('hidden', isLoggedIn);
+        authScreen.classList.toggle('flex', !isLoggedIn);
+      }
+      if (appEl) {
+        appEl.classList.toggle('hidden', !isLoggedIn);
+        appEl.classList.toggle('flex', isLoggedIn);
+      }
+      renderSidebarUser();
+      renderNotificationBadges();
+      if (!isLoggedIn) {
+        setTimeout(() => document.getElementById('login-input')?.focus(), 40);
+      }
+    }
+
+    function renderSidebarUser() {
+      const box = document.getElementById('sidebar-user-box');
+      if (!box) return;
+      if (!state.sessionUser) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#e2e8f0]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 text-[#2563eb] text-xs font-bold flex items-center justify-center shrink-0">
+              ${escapeHtml(getUserInitials(state.sessionUser.name))}
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(state.sessionUser.name)}</div>
+              <div class="text-[10px] text-slate-400">Логин: ${escapeHtml(state.sessionUser.login)}</div>
+            </div>
+          </div>
+          <button type="button" id="btn-logout" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0" title="Выйти из аккаунта">
+            Выйти
+          </button>
+        </div>
+      `;
+    }
+
+    function handleLogin(login, password) {
+      const errEl = document.getElementById('auth-error');
+      const cleanLogin = String(login ?? '').trim();
+      const found = USERS.find((u) => u.login === cleanLogin && u.password === password);
+      if (!found) {
+        if (errEl) {
+          errEl.textContent = 'Неверный логин или пароль';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (errEl) errEl.classList.add('hidden');
+      state.sessionUser = { login: found.login, name: found.name };
+      saveSessionUser(state.sessionUser);
+      document.getElementById('form-login')?.reset();
+      renderAuthState();
+      render();
+      showToast(`Добро пожаловать, ${found.name}`, 'success');
+    }
+
+    function handleLogout() {
+      state.sessionUser = null;
+      saveSessionUser(null);
+      closeOrderChat();
+      closeSidebar();
+      ['modal-order', 'modal-product', 'modal-confirm', 'modal-import', 'modal-op-comment', 'modal-ship', 'modal-print', 'modal-notifications'].forEach(closeModal);
+      renderAuthState();
+    }
+
+    function renderNotificationBadges() {
+      const count = getUnreadNotificationsCount();
+      const text = count > 99 ? '99+' : String(count);
+      document.querySelectorAll('.notif-badge').forEach((badge) => {
+        badge.textContent = text;
+        badge.classList.toggle('hidden', count === 0);
+      });
+      const markAllBtn = document.getElementById('btn-mark-all-read');
+      if (markAllBtn) {
+        markAllBtn.classList.toggle('hidden', count === 0);
+      }
+    }
+
+    function renderNotificationsModal() {
+      const listEl = document.getElementById('notifications-list');
+      if (!listEl) return;
+      const login = state.sessionUser?.login || '';
+      const items = state.notifications;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-12 px-5 text-center">
+            <p class="text-sm font-semibold text-slate-500">Уведомлений пока нет</p>
+            <p class="text-xs text-slate-400 mt-1">Здесь появятся сообщения о новых и готовых заказах</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map((n) => {
+        const unread = login ? !n.readBy.includes(login) : false;
+        const isDone = n.type === 'order_done';
+        const iconCls = isDone
+          ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+          : 'bg-blue-50 text-[#2563eb] border-blue-200';
+        const iconSvg = isDone
+          ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+          : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+
+        return `
+          <button type="button" data-notif-id="${escapeHtml(n.id)}" data-order-id="${escapeHtml(n.orderId)}" class="w-full text-left px-5 py-3.5 flex items-start gap-3 hover:bg-slate-50 transition-colors ${unread ? 'bg-blue-50/45' : 'bg-white'}">
+            <span class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${iconCls}">${iconSvg}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(n.title)}</div>
+                ${unread ? '<span class="w-2 h-2 rounded-full bg-[#2563eb] shrink-0 mt-1.5"></span>' : ''}
+              </div>
+              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(n.message)}</p>
+              <div class="text-[10px] text-slate-400 mt-1">${formatDateTime(n.createdAt)}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function openNotificationsModal() {
+      renderNotificationBadges();
+      renderNotificationsModal();
+      openModal('modal-notifications');
+    }
+
+    function getOrderUnreadMessagesCount(order) {
+      if (!order || !state.sessionUser) return 0;
+      const login = state.sessionUser.login;
+      const messages = Array.isArray(order.messages) ? order.messages : [];
+      return messages.filter((m) => !Array.isArray(m.readBy) || !m.readBy.includes(login)).length;
+    }
+
+    function renderChatDrawer(scrollToBottom = false) {
+      const drawer = document.getElementById('drawer-chat');
+      const messagesEl = document.getElementById('chat-messages');
+      const titleEl = document.getElementById('chat-order-title');
+      const subtitleEl = document.getElementById('chat-order-subtitle');
+      if (!drawer || !messagesEl) return;
+
+      if (!state.chatOpen || !state.chatOrderId) {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+        return;
+      }
+
+      const order = state.orders.find((o) => o.id === state.chatOrderId);
+      if (!order) {
+        closeOrderChat();
+        return;
+      }
+
+      const wasNearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+
+      if (titleEl) titleEl.textContent = `Чат — ${order.number}`;
+      if (subtitleEl) subtitleEl.textContent = order.client;
+
+      const messages = Array.isArray(order.messages) ? order.messages : [];
+      const myLogin = state.sessionUser?.login || '';
+
+      if (messages.length === 0) {
+        messagesEl.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-12 px-4">
+            <div class="w-11 h-11 rounded-2xl bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-500">Сообщений пока нет</p>
+            <p class="text-xs text-slate-400 mt-1">Напишите первое сообщение по заказу ${escapeHtml(order.number)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      messagesEl.innerHTML = messages.map((m) => {
+        const isMine = myLogin && m.authorLogin === myLogin;
+        return `
+          <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
+            <div class="text-[11px] font-semibold text-slate-500 mb-1 px-1">${escapeHtml(m.authorName)}</div>
+            <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words leading-snug shadow-sm ${
+              isMine
+                ? 'bg-[#2563eb] text-white rounded-br-md'
+                : 'bg-white text-slate-800 border border-[#e2e8f0] rounded-bl-md'
+            }">${escapeHtml(m.text)}</div>
+            <div class="text-[10px] text-slate-400 mt-1 px-1">${formatDateTime(m.createdAt)}</div>
+          </div>
+        `;
+      }).join('');
+
+      if (scrollToBottom || wasNearBottom) {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+    }
+
+    async function markOrderChatRead(order) {
+      if (!order || !state.sessionUser) return;
+      const login = state.sessionUser.login;
+      const messages = Array.isArray(order.messages) ? order.messages : [];
+      let changed = false;
+      messages.forEach((m) => {
+        if (!Array.isArray(m.readBy)) m.readBy = [];
+        if (!m.readBy.includes(login)) {
+          m.readBy.push(login);
+          changed = true;
+        }
+      });
+      if (changed) {
+        await saveOrder(order);
+      }
+    }
+
+    function openOrderChat(orderId) {
+      const order = state.orders.find((o) => o.id === orderId);
+      if (!order) return;
+      state.chatOrderId = order.id;
+      state.chatOpen = true;
+      renderChatDrawer(true);
+      markOrderChatRead(order);
+      setTimeout(() => document.getElementById('chat-input')?.focus(), 50);
+    }
+
+    function closeOrderChat() {
+      state.chatOpen = false;
+      state.chatOrderId = null;
+      const drawer = document.getElementById('drawer-chat');
+      if (drawer) {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('flex');
+      }
+    }
+
+    async function sendChatMessage(rawText) {
+      const text = String(rawText ?? '').trim();
+      if (!text || !state.chatOrderId || !state.sessionUser) return;
+      const order = state.orders.find((o) => o.id === state.chatOrderId);
+      if (!order) return;
+      if (!Array.isArray(order.messages)) order.messages = [];
+
+      order.messages.push({
+        id: uid('msg'),
+        text,
+        authorLogin: state.sessionUser.login,
+        authorName: state.sessionUser.name,
+        createdAt: new Date().toISOString(),
+        readBy: [state.sessionUser.login],
+      });
+
+      const input = document.getElementById('chat-input');
+      if (input) input.value = '';
+      renderChatDrawer(true);
+      await saveOrder(order);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-slate-900 text-white',
+      };
+
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg animate-fade-in max-w-xs sm:max-w-sm ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(4px)';
+        el.style.transition = 'opacity 0.2s, transform 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 3000);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      if (id === 'modal-confirm') {
+        confirmCallback = null;
+      }
+    }
+
+    function openSidebar() {
+      document.getElementById('sidebar')?.classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop')?.classList.remove('hidden');
+    }
+
+    function closeSidebar() {
+      document.getElementById('sidebar')?.classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+    }
+
+    function updateComboVisibility(baseId, focusCustom = false) {
+      const cfg = COMBO_FIELDS[baseId];
+      const select = document.getElementById(`${baseId}-select`);
+      const input = document.getElementById(baseId);
+      if (!cfg || !select || !input) return;
+      const isCustom = select.value === COMBO_CUSTOM_VALUE;
+      input.classList.toggle('hidden', !isCustom);
+      input.required = Boolean(cfg.required && isCustom);
+      if (isCustom && focusCustom) {
+        setTimeout(() => input.focus(), 20);
+      }
+    }
+
+    function setComboValue(baseId, rawValue) {
+      const cfg = COMBO_FIELDS[baseId];
+      const select = document.getElementById(`${baseId}-select`);
+      const input = document.getElementById(baseId);
+      if (!cfg || !select || !input) return;
+      const val = String(rawValue ?? '').trim();
+      if (!val) {
+        select.value = '';
+        input.value = '';
+      } else {
+        const matched = cfg.presets.find((p) => p.toLowerCase() === val.toLowerCase());
+        if (matched) {
+          select.value = matched;
+          input.value = '';
+        } else {
+          select.value = COMBO_CUSTOM_VALUE;
+          input.value = val;
+        }
+      }
+      updateComboVisibility(baseId, false);
+    }
+
+    function getComboValue(baseId) {
+      const select = document.getElementById(`${baseId}-select`);
+      const input = document.getElementById(baseId);
+      if (!select || !input) return '';
+      return select.value === COMBO_CUSTOM_VALUE ? input.value.trim() : select.value.trim();
+    }
+
+    function openOrderModal(order = null) {
+      document.getElementById('modal-order-title').textContent = order ? 'Редактировать заказ' : 'Новый заказ';
+      document.getElementById('order-id').value = order?.id || '';
+      document.getElementById('order-number').value = order?.number || '';
+      setComboValue('order-client', order?.client || '');
+      setComboValue('order-type', order?.type || '');
+      document.getElementById('order-color').value = order?.color || '';
+      document.getElementById('order-edge').value = order?.edge || '';
+      setComboValue('order-grille', order?.grille || '');
+      document.getElementById('order-total-qty').value = order?.totalQuantity ?? '';
+      document.getElementById('order-due').value = order?.dueDate || '';
+      document.getElementById('order-note').value = order?.note || '';
+      openModal('modal-order');
+      setTimeout(() => document.getElementById('order-number')?.focus(), 50);
+    }
+
+    function openProductModal(product = null) {
+      document.getElementById('modal-product-title').textContent = product ? 'Редактировать изделие' : 'Добавить изделие';
+      document.getElementById('product-id').value = product?.id || '';
+      document.getElementById('product-name').value = product?.name || '';
+      document.getElementById('product-qty').value = product?.quantity ?? 1;
+      openModal('modal-product');
+      setTimeout(() => document.getElementById('product-name')?.focus(), 50);
+    }
+
+    function openOpCommentModal(operation) {
+      if (!operation) return;
+      document.getElementById('op-comment-id').value = operation.id;
+      document.getElementById('op-comment-name').textContent = operation.name;
+      const textarea = document.getElementById('op-comment-text');
+      textarea.value = operation.comment || '';
+      const clearBtn = document.getElementById('btn-clear-op-comment');
+      clearBtn.classList.toggle('hidden', !operation.comment);
+      openModal('modal-op-comment');
+      setTimeout(() => textarea.focus(), 50);
+    }
+
+    function openShipModal(order) {
+      if (!order) return;
+      const isShipped = Boolean(order.shipped);
+      document.getElementById('modal-ship-title').textContent = isShipped ? 'Изменить дату отгрузки' : 'Отметить заказ отгруженным';
+      document.getElementById('modal-ship-subtitle').textContent = isShipped
+        ? `Заказ ${order.number} отмечен как отгруженный. Вы можете изменить дату или снять отметку.`
+        : `Укажите фактическую дату отгрузки заказа ${order.number}.`;
+      document.getElementById('ship-date').value = order.shippedAt || getTodayYmd();
+      document.getElementById('btn-unship-order').classList.toggle('hidden', !isShipped);
+      document.getElementById('btn-ship-save').textContent = isShipped ? 'Сохранить дату' : 'Отгрузить';
+      openModal('modal-ship');
+    }
+
+    function openPrintModal(order) {
+      if (!order) return;
+      const productsCount = Array.isArray(order.products) ? order.products.length : 0;
+      const partsCount = Array.isArray(order.parts) ? order.parts.length : 0;
+      document.getElementById('modal-print-subtitle').textContent = `Заказ ${order.number} — выберите, что отправить на печать:`;
+      document.getElementById('print-count-products').textContent = `${productsCount} поз.`;
+      document.getElementById('print-count-parts').textContent = `${partsCount} поз.`;
+      document.getElementById('btn-print-products').disabled = productsCount === 0;
+      document.getElementById('btn-print-parts').disabled = partsCount === 0;
+      document.getElementById('btn-print-both').disabled = productsCount === 0 && partsCount === 0;
+      openModal('modal-print');
+    }
+
+    function askConfirm({ title, message, confirmText = 'Подтвердить', tone = 'danger', onConfirm }) {
+      const iconEl = document.getElementById('confirm-icon');
+      const okBtn = document.getElementById('btn-confirm-ok');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      okBtn.textContent = confirmText;
+
+      const themes = {
+        danger: {
+          iconCls: 'w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0',
+          btnCls: 'px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm',
+          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+        },
+        success: {
+          iconCls: 'w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0',
+          btnCls: 'px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm',
+          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+        },
+        warning: {
+          iconCls: 'w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0',
+          btnCls: 'px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-sm',
+          svg: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+        },
+      };
+
+      const theme = themes[tone] || themes.danger;
+      iconEl.className = theme.iconCls;
+      iconEl.innerHTML = theme.svg;
+      okBtn.className = theme.btnCls;
+
+      confirmCallback = onConfirm;
+      openModal('modal-confirm');
+    }
+
+    // =========================================================================
+    // 6. РЕНДЕРИНГ ИНТЕРФЕЙСА
+    // =========================================================================
+
+    function getStatusBadgeHtml(stats, compact = false) {
+      const size = compact ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2.5 py-1';
+      if (stats.status === 'shipped') {
+        return `<span class="inline-flex items-center font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-200 ${size}">${stats.label}</span>`;
+      }
+      if (stats.status === 'done') {
+        return `<span class="inline-flex items-center font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 ${size}">${stats.label}</span>`;
+      }
+      return `<span class="inline-flex items-center font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200 ${size}">${stats.label}</span>`;
+    }
+
+    function renderSyncIndicator() {
+      const el = document.getElementById('sync-indicator');
+      if (!el) return;
+      const map = {
+        connecting: { dot: 'bg-amber-400 animate-pulse', text: 'Подключение к облаку...' },
+        saving: { dot: 'bg-blue-500 animate-pulse', text: 'Сохранение...' },
+        synced: { dot: 'bg-emerald-500', text: 'Синхронизировано с облаком' },
+        local: { dot: 'bg-slate-400', text: 'Сохранено локально' },
+        error: { dot: 'bg-red-500', text: 'Ошибка синхронизации' },
+      };
+      const cfg = map[state.syncStatus] || map.local;
+      el.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${cfg.dot} shrink-0"></span>
+        <span class="truncate">${cfg.text}</span>
+      `;
+    }
+
+    function renderFilters() {
+      document.querySelectorAll('#status-filters .filter-btn').forEach((btn) => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = active
+          ? 'filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap bg-white text-slate-900 shadow-sm'
+          : 'filter-btn py-1.5 px-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap text-slate-500 hover:text-slate-800';
+      });
+
+      const sortSelect = document.getElementById('sort-select');
+      if (sortSelect && sortSelect.value !== state.sortBy) {
+        sortSelect.value = state.sortBy;
+      }
+
+      const sortIcon = document.getElementById('sort-dir-icon');
+      const sortBtn = document.getElementById('btn-sort-dir');
+      if (sortIcon) {
+        sortIcon.style.transform = state.sortDir === 'desc' ? 'scaleY(-1)' : 'scaleY(1)';
+      }
+      if (sortBtn) {
+        sortBtn.title = state.sortDir === 'asc' ? 'По возрастанию (нажмите, чтобы поменять)' : 'По убыванию (нажмите, чтобы поменять)';
+      }
+    }
+
+    function renderSidebarOrders() {
+      const container = document.getElementById('orders-list');
+      if (!container) return;
+
+      if (state.loading) {
+        container.innerHTML = `
+          <div class="space-y-2.5 py-2">
+            ${[1, 2, 3].map(() => `<div class="h-20 rounded-xl bg-slate-100 animate-pulse"></div>`).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const orders = getFilteredOrders();
+      if (orders.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-3">
+            <div class="text-sm font-semibold text-slate-500">Заказы не найдены</div>
+            <p class="text-xs text-slate-400 mt-1">Измените фильтр или создайте новый заказ</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = orders.map((order) => {
+        const stats = getOrderStats(order);
+        const isSelected = order.id === state.selectedOrderId;
+        const metaParts = [];
+        if (order.type) metaParts.push(order.type);
+        if (order.color) metaParts.push(order.color);
+        if (order.totalQuantity !== null) metaParts.push(`${order.totalQuantity} шт.`);
+
+        const barColor = stats.status === 'shipped'
+          ? 'bg-purple-500'
+          : (stats.status === 'done' ? 'bg-emerald-500' : 'bg-[#2563eb]');
+
+        const dateLine = stats.isShipped && order.shippedAt
+          ? `<span class="text-purple-700 font-medium">Отгр. ${formatDate(order.shippedAt)}</span>`
+          : (order.dueDate ? `<span class="text-slate-400">Срок ${formatDate(order.dueDate)}</span>` : '');
+
+        return `
+          <button type="button" data-order-id="${escapeHtml(order.id)}" class="w-full text-left p-3 rounded-xl border transition-all ${
+            isSelected
+              ? 'bg-blue-50/70 border-blue-300 ring-1 ring-blue-500/20 shadow-sm'
+              : 'bg-white border-[#e2e8f0] hover:border-slate-300 hover:bg-slate-50/60'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(order.number)}</div>
+              ${getStatusBadgeHtml(stats, true)}
+            </div>
+            <div class="text-xs font-medium text-slate-600 truncate mt-0.5">${escapeHtml(order.client)}</div>
+            ${metaParts.length > 0 ? `<div class="text-[11px] text-slate-400 truncate mt-1">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+            <div class="mt-2.5 flex items-center gap-2">
+              <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all" style="width: ${stats.percent}%"></div>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-500 tabular-nums shrink-0">${stats.done}/${stats.total}</span>
+            </div>
+            ${dateLine ? `<div class="mt-1.5 text-[10px]">${dateLine}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderDashboard() {
+      const total = state.orders.length;
+      const inProgress = state.orders.filter((o) => getOrderStats(o).status === 'in_progress').length;
+      const done = state.orders.filter((o) => getOrderStats(o).status === 'done').length;
+      const shipped = state.orders.filter((o) => getOrderStats(o).status === 'shipped').length;
+      const recent = sortOrders(state.orders).slice(0, 6);
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-bold tracking-tight text-slate-900">Сводка производства</h1>
+              <p class="text-sm text-slate-500 mt-0.5">Выберите заказ в списке слева или создайте новый</p>
+            </div>
+            <button type="button" data-action="new-order" class="px-4 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 self-start sm:self-auto transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>Новый заказ</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Всего заказов</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">${total}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-sm">
+              <div class="text-xs font-semibold text-amber-600">В работе</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">${inProgress}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-sm">
+              <div class="text-xs font-semibold text-emerald-600">Готово</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">${done}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-sm">
+              <div class="text-xs font-semibold text-purple-600">Отгружено</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">${shipped}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">Последние заказы</h2>
+              <span class="text-xs text-slate-400">Показано: ${recent.length} из ${total}</span>
+            </div>
+            ${recent.length === 0 ? `
+              <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500">Пока нет ни одного заказа</p>
+                <button type="button" data-action="new-order" class="mt-3 px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#2563eb] text-sm font-semibold">Создать первый заказ</button>
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${recent.map((order) => {
+                  const stats = getOrderStats(order);
+                  return `
+                    <button type="button" data-action="select-order" data-order-id="${escapeHtml(order.id)}" class="w-full px-5 py-3.5 text-left hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="font-bold text-sm text-slate-900">${escapeHtml(order.number)}</span>
+                          ${getStatusBadgeHtml(stats, true)}
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5 truncate">
+                          ${escapeHtml(order.client)}${order.type ? ` · ${escapeHtml(order.type)}` : ''}${order.totalQuantity !== null ? ` · ${order.totalQuantity} шт.` : ''}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-4 shrink-0">
+                        <div class="text-xs text-slate-500 tabular-nums">${stats.done}/${stats.total} опер. (${stats.percent}%)</div>
+                        <div class="text-xs text-slate-400 w-24 text-right hidden sm:block">
+                          ${stats.isShipped && order.shippedAt ? formatDate(order.shippedAt) : (order.dueDate ? formatDate(order.dueDate) : '—')}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExcelToolbar() {
+      return `
+        <button type="button" data-action="download-template" class="px-3 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+          <span>Шаблон</span>
+        </button>
+        <button type="button" data-action="import-excel" class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Загрузить Excel</span>
+        </button>
+        <button type="button" data-action="export-excel" class="px-3 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          <span>Выгрузить Excel</span>
+        </button>
+      `;
+    }
+
+    function renderTechCardTab(order) {
+      const ops = Array.isArray(order.operations) ? order.operations : [];
+      return `
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Технологическая карта заказа</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Нажмите на этап, чтобы отметить выполнение (потребуется подтверждение)</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 tabular-nums">
+              Этапов: ${ops.length}
+            </span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${ops.map((op, index) => `
+              <div class="px-4 sm:px-5 py-3.5 flex items-start sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors ${op.done ? 'bg-emerald-50/25' : ''}">
+                <button type="button" data-action="toggle-op" data-op-id="${escapeHtml(op.id)}" class="flex-1 min-w-0 flex items-start sm:items-center gap-3.5 text-left group focus:outline-none">
+                  <span class="w-7 h-7 mt-0.5 sm:mt-0 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all ${
+                    op.done
+                      ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                      : 'border-slate-300 bg-white group-hover:border-[#2563eb]'
+                  }">
+                    ${op.done ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-semibold text-slate-400 tabular-nums w-5">${index + 1}.</span>
+                      <span class="text-sm sm:text-[15px] font-semibold ${op.done ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(op.name)}</span>
+                      ${op.name === GRILLE_OPERATION_NAME ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">По решетке</span>' : ''}
+                    </div>
+                    ${op.done && op.completedAt ? `<div class="text-[11px] text-emerald-700 font-medium mt-0.5 pl-7">Выполнено: ${formatDateTime(op.completedAt)}${op.completedBy ? ` — ${escapeHtml(op.completedBy)}` : ''}</div>` : ''}
+                    ${op.comment ? `
+                      <div class="mt-1.5 ml-7 text-xs text-slate-700 bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1.5 whitespace-pre-wrap">
+                        <span class="font-semibold text-amber-800">Комментарий:</span> ${escapeHtml(op.comment)}
+                      </div>
+                    ` : ''}
+                  </div>
+                </button>
+                <button type="button" data-action="edit-op-comment" data-op-id="${escapeHtml(op.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 shrink-0 transition-colors ${
+                  op.comment
+                    ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                    : 'text-slate-500 border border-transparent hover:border-[#e2e8f0] hover:bg-white hover:text-slate-800'
+                }" title="${op.comment ? 'Изменить комментарий' : 'Добавить комментарий'}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span class="hidden sm:inline">Комм.</span>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProductsTab(order) {
+      const products = Array.isArray(order.products) ? order.products : [];
+      const totalQty = getProductsTotalQty(order);
+
+      return `
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#e2e8f0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Список изделий</h2>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Информационный</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${renderExcelToolbar()}
+              <button type="button" data-action="print-products" class="px-3 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                <span>Печать</span>
+              </button>
+              <button type="button" data-action="add-product" class="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                <span>Добавить изделие</span>
+              </button>
+            </div>
+          </div>
+
+          ${products.length === 0 ? `
+            <div class="p-10 text-center">
+              <p class="text-sm font-medium text-slate-500">В заказе пока нет изделий</p>
+              <p class="text-xs text-slate-400 mt-1">Добавьте их вручную или загрузите из файла Excel</p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-[#e2e8f0]">
+                  <tr>
+                    <th class="px-5 py-3 text-left w-12">№</th>
+                    <th class="px-5 py-3 text-left">Наименование изделия</th>
+                    <th class="px-5 py-3 text-right w-32">Количество</th>
+                    <th class="px-5 py-3 text-right w-24">Действия</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${products.map((p, idx) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-5 py-3 text-slate-400 tabular-nums">${idx + 1}</td>
+                      <td class="px-5 py-3 font-semibold text-slate-900">${escapeHtml(p.name)}</td>
+                      <td class="px-5 py-3 text-right font-semibold text-slate-700 tabular-nums">${escapeHtml(p.quantity)} шт.</td>
+                      <td class="px-5 py-3 text-right">
+                        <div class="inline-flex items-center gap-1">
+                          <button type="button" data-action="edit-product" data-product-id="${escapeHtml(p.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-[#2563eb] hover:bg-blue-50" title="Редактировать">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                          </button>
+                          <button type="button" data-action="delete-product" data-product-id="${escapeHtml(p.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Удалить">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot class="bg-slate-50 border-t border-[#e2e8f0] font-bold text-slate-800">
+                  <tr>
+                    <td colspan="2" class="px-5 py-3 text-xs uppercase tracking-wider text-slate-500">Итого (позиций: ${products.length})</td>
+                    <td class="px-5 py-3 text-right tabular-nums">${totalQty} шт.</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPartsTab(order) {
+      const parts = Array.isArray(order.parts) ? order.parts : [];
+
+      return `
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#e2e8f0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Список деталей заказа</h2>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Информационный</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${renderExcelToolbar()}
+              <button type="button" data-action="print-parts" class="px-3 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                <span>Печать</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Таблица: строго 2 столбца (Наименование детали и Количество) -->
+          ${parts.length === 0 ? `
+            <div class="p-8 text-center">
+              <p class="text-sm font-medium text-slate-500">Список деталей пуст</p>
+              <p class="text-xs text-slate-400 mt-1">Добавьте деталь ниже или загрузите из Excel</p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-[#e2e8f0]">
+                  <tr>
+                    <th class="px-5 py-3 text-left">Наименование детали</th>
+                    <th class="px-5 py-3 text-right w-40">Количество</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${parts.map((pt) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-5 py-3 font-medium text-slate-900">${escapeHtml(pt.name)}</td>
+                      <td class="px-5 py-3 text-right">
+                        <div class="inline-flex items-center justify-end gap-2.5">
+                          <span class="font-semibold text-slate-800 tabular-nums">${escapeHtml(formatNumber(getPartQty(pt)))}</span>
+                          <button type="button" data-action="delete-part" data-part-id="${escapeHtml(pt.id)}" class="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Удалить деталь">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+
+          <!-- Форма добавления детали (2 поля) -->
+          <form data-add-part-form class="p-4 bg-slate-50/80 border-t border-[#e2e8f0] flex flex-col sm:flex-row gap-2.5">
+            <input name="name" type="text" required placeholder="Наименование детали" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            <input name="quantity" type="number" step="any" min="0.001" value="1" required placeholder="Кол-во" class="w-full sm:w-32 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shrink-0 transition-colors">Добавить</button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderMaterialsTab(order) {
+      const materials = Array.isArray(order.materials) ? order.materials : [];
+
+      return `
+        <div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Материалы на заказ</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Общая потребность в материалах для выполнения заказа</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 tabular-nums">
+              Позиций: ${materials.length}
+            </span>
+          </div>
+
+          ${materials.length === 0 ? `
+            <div class="p-8 text-center">
+              <p class="text-sm font-medium text-slate-500">Материалы не добавлены</p>
+              <p class="text-xs text-slate-400 mt-1">Добавьте необходимые материалы с помощью формы ниже</p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-[#e2e8f0]">
+                  <tr>
+                    <th class="px-5 py-3 text-left">Наименование материала</th>
+                    <th class="px-5 py-3 text-right w-36">Количество</th>
+                    <th class="px-5 py-3 text-left w-24">Ед. изм.</th>
+                    <th class="px-5 py-3 text-right w-16"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${materials.map((m) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-5 py-3 font-medium text-slate-900">${escapeHtml(m.name)}</td>
+                      <td class="px-5 py-3 text-right font-semibold text-slate-800 tabular-nums">${escapeHtml(formatNumber(m.quantity))}</td>
+                      <td class="px-5 py-3 text-slate-500">${escapeHtml(m.unit)}</td>
+                      <td class="px-5 py-3 text-right">
+                        <button type="button" data-action="delete-material" data-material-id="${escapeHtml(m.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Удалить материал">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+
+          <form data-add-material-form class="p-4 bg-slate-50/80 border-t border-[#e2e8f0] flex flex-col sm:flex-row gap-2.5">
+            <input name="name" type="text" required placeholder="Наименование материала" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            <input name="quantity" type="number" step="any" min="0.001" value="1" required placeholder="Кол-во" class="w-full sm:w-28 px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15" />
+            <select name="unit" class="w-full sm:w-28 px-3 py-2 text-sm bg-white border border-[#e2e8f0] rounded-xl focus:outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-blue-500/15">
+              ${UNITS.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')}
+            </select>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shrink-0 transition-colors">Добавить</button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderOrderView(order) {
+      const stats = getOrderStats(order);
+      const productsSum = getProductsTotalQty(order);
+      const qtyMismatch = order.totalQuantity !== null && order.products.length > 0 && order.totalQuantity !== productsSum;
+
+      const barColor = stats.status === 'shipped'
+        ? 'bg-purple-600'
+        : (stats.status === 'done' ? 'bg-emerald-500' : 'bg-[#2563eb]');
+
+      const paramItem = (label, value, extra = '') => `
+        <div class="bg-slate-50/90 border border-[#e2e8f0] rounded-xl px-3 py-2">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${label}</div>
+          <div class="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5 break-words">${value ? escapeHtml(value) : '<span class="text-slate-400 font-normal">—</span>'}</div>
+          ${extra}
+        </div>
+      `;
+
+      const tabs = [
+        { id: 'techcard', label: 'Техкарта', badge: `${stats.done}/${stats.total}` },
+        { id: 'products', label: 'Изделия', badge: String(order.products.length) },
+        { id: 'parts', label: 'Детали', badge: String(order.parts.length) },
+        { id: 'materials', label: 'Материалы', badge: String(order.materials.length) },
+      ];
+
+      let tabContent = '';
+      if (state.activeTab === 'products') tabContent = renderProductsTab(order);
+      else if (state.activeTab === 'parts') tabContent = renderPartsTab(order);
+      else if (state.activeTab === 'materials') tabContent = renderMaterialsTab(order);
+      else tabContent = renderTechCardTab(order);
+
+      return `
+        <div class="space-y-5">
+          <!-- Шапка заказа -->
+          <div class="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-sm space-y-4">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">${escapeHtml(order.number)}</h1>
+                  ${getStatusBadgeHtml(stats)}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+                  <span class="font-medium">${escapeHtml(order.client)}</span>
+                  ${order.dueDate ? `<span class="text-xs text-slate-500">План отгрузки: <strong class="text-slate-700">${formatDate(order.dueDate)}</strong></span>` : ''}
+                  ${stats.isShipped && order.shippedAt ? `<span class="text-xs text-purple-700 font-semibold">Отгружен: ${formatDate(order.shippedAt)}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                ${(() => {
+                  const totalMsgs = Array.isArray(order.messages) ? order.messages.length : 0;
+                  const unreadMsgs = getOrderUnreadMessagesCount(order);
+                  const badgeHtml = unreadMsgs > 0
+                    ? `<span class="min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center tabular-nums">${unreadMsgs > 99 ? '99+' : unreadMsgs}</span>`
+                    : (totalMsgs > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tabular-nums">${totalMsgs}</span>` : '');
+                  return `
+                    <button type="button" data-action="open-chat" class="px-3.5 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors">
+                      <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                      <span>Чат</span>
+                      ${badgeHtml}
+                    </button>
+                  `;
+                })()}
+                <button type="button" data-action="ship-order" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  stats.isShipped
+                    ? 'bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100'
+                    : 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm'
+                }">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                  <span>${stats.isShipped ? `Отгружен ${order.shippedAt ? formatDate(order.shippedAt) : ''}` : 'Отгрузить'}</span>
+                </button>
+                <button type="button" data-action="open-print-modal" class="px-3.5 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors">
+                  <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 6 2 18 2 18 9"/>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <rect width="12" height="8" x="6" y="14"/>
+                  </svg>
+                  <span>Печать</span>
+                </button>
+                <button type="button" data-action="edit-order" class="px-3.5 py-2 rounded-xl border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                  Редактировать
+                </button>
+                <button type="button" data-action="delete-order" class="px-3 py-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs sm:text-sm font-semibold transition-colors" title="Удалить заказ">
+                  Удалить
+                </button>
+              </div>
+            </div>
+
+            <!-- 5 параметров заказа -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              ${paramItem('Тип', order.type)}
+              ${paramItem('Цвет', order.color)}
+              ${paramItem('Кант', order.edge)}
+              ${paramItem('Решетка', order.grille)}
+              ${paramItem(
+                'Общее кол-во',
+                order.totalQuantity !== null ? `${order.totalQuantity} шт.` : '',
+                qtyMismatch ? `<div class="text-[10px] font-semibold text-amber-700 mt-0.5">По списку изделий: ${productsSum} шт.</div>` : ''
+              )}
+            </div>
+
+            <!-- Яркий красный комментарий в рамке -->
+            ${order.note ? `
+              <div class="rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 flex items-start gap-2.5">
+                <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                  <path d="M12 9v4"/><path d="M12 17h.01"/>
+                </svg>
+                <div class="text-sm font-bold text-red-700 whitespace-pre-wrap leading-snug">${escapeHtml(order.note)}</div>
+              </div>
+            ` : ''}
+
+            <!-- Общий прогресс -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-semibold">
+                <span class="text-slate-500">Готовность по техкарте</span>
+                <span class="text-slate-800 tabular-nums">${stats.done} из ${stats.total} (${stats.percent}%)</span>
+              </div>
+              <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${stats.percent}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Вкладки заказа -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            ${tabs.map((tab) => {
+              const active = state.activeTab === tab.id;
+              return `
+                <button type="button" data-action="switch-tab" data-tab="${tab.id}" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap border transition-all ${
+                  active
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-600 border-[#e2e8f0] hover:bg-slate-50 hover:text-slate-900'
+                }">
+                  <span>${tab.label}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded-md tabular-nums ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }">${tab.badge}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Содержимое активной вкладки -->
+          ${tabContent}
+        </div>
+      `;
+    }
+
+    function renderMain() {
+      const main = document.getElementById('main-content');
+      const mobileTitle = document.getElementById('mobile-header-title');
+      if (!main) return;
+
+      if (state.loading) {
+        main.innerHTML = `
+          <div class="space-y-4 py-4">
+            <div class="h-8 w-56 bg-slate-200/70 rounded-xl animate-pulse"></div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              ${[1, 2, 3, 4].map(() => `<div class="h-24 bg-slate-200/70 rounded-2xl animate-pulse"></div>`).join('')}
+            </div>
+            <div class="h-64 bg-slate-200/70 rounded-2xl animate-pulse"></div>
+          </div>
+        `;
+        return;
+      }
+
+      const selected = state.orders.find((o) => o.id === state.selectedOrderId);
+      if (selected) {
+        if (mobileTitle) mobileTitle.textContent = selected.number;
+        main.innerHTML = renderOrderView(selected);
+      } else {
+        if (mobileTitle) mobileTitle.textContent = 'ЦехМастер';
+        main.innerHTML = renderDashboard();
+      }
+    }
+
+    function render() {
+      renderSyncIndicator();
+      renderSidebarUser();
+      renderNotificationBadges();
+      renderFilters();
+      renderSidebarOrders();
+      renderMain();
+      if (state.chatOpen) renderChatDrawer(false);
+    }
+
+    // =========================================================================
+    // 6.5. EXCEL (ШАБЛОН, ИМПОРТ, ЭКСПОРТ) И ПЕЧАТЬ
+    // =========================================================================
+
+    function ensureXlsxLoaded() {
+      if (typeof window.XLSX === 'undefined') {
+        showToast('Библиотека Excel не загрузилась. Проверьте подключение к интернету.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function downloadExcelTemplate() {
+      if (!ensureXlsxLoaded()) return;
+      const XLSX = window.XLSX;
+      const wb = XLSX.utils.book_new();
+
+      const productsData = [
+        ['Наименование изделия', 'Количество'],
+        ['Конвектор ВК-100-1500', 4],
+        ['Конвектор ВК-100-2000', 2],
+      ];
+      const wsProducts = XLSX.utils.aoa_to_sheet(productsData);
+      wsProducts['!cols'] = [{ wch: 36 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsProducts, 'Изделия');
+
+      const partsData = [
+        ['Наименование детали', 'Количество'],
+        ['Короб 1500 мм', 4],
+        ['Короб 2000 мм', 2],
+        ['Кронштейн теплообменника', 18],
+      ];
+      const wsParts = XLSX.utils.aoa_to_sheet(partsData);
+      wsParts['!cols'] = [{ wch: 36 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsParts, 'Детали');
+
+      const instrData = [
+        ['Инструкция по заполнению шаблона «ЦехМастер»'],
+        [''],
+        ['1. Лист «Изделия» — укажите перечень изделий заказа и их количество (в штуках).'],
+        ['2. Лист «Детали» — укажите независимый список деталей и их количество (он носит информационный характер).'],
+        ['3. Первую строку (заголовки столбцов) удалять не нужно — она пропускается автоматически.'],
+        ['4. Можно заполнить только один лист («Изделия» или «Детали»), если второй не требуется.'],
+        ['5. Сохраните файл в формате .xlsx или .xls и загрузите через кнопку «Загрузить Excel» в нужном заказе.'],
+      ];
+      const wsInstr = XLSX.utils.aoa_to_sheet(instrData);
+      wsInstr['!cols'] = [{ wch: 90 }];
+      XLSX.utils.book_append_sheet(wb, wsInstr, 'Инструкция');
+
+      XLSX.writeFile(wb, 'Шаблон_изделия_и_детали.xlsx');
+      showToast('Шаблон Excel скачан', 'success');
+    }
+
+    function exportOrderToExcel(order) {
+      if (!order || !ensureXlsxLoaded()) return;
+      const XLSX = window.XLSX;
+      const wb = XLSX.utils.book_new();
+
+      const productsRows = [['Наименование изделия', 'Количество']];
+      (order.products || []).forEach((p) => {
+        productsRows.push([p.name, Number(p.quantity) || 1]);
+      });
+      const wsProducts = XLSX.utils.aoa_to_sheet(productsRows);
+      wsProducts['!cols'] = [{ wch: 40 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsProducts, 'Изделия');
+
+      const partsRows = [['Наименование детали', 'Количество']];
+      (order.parts || []).forEach((pt) => {
+        partsRows.push([pt.name, getPartQty(pt)]);
+      });
+      const wsParts = XLSX.utils.aoa_to_sheet(partsRows);
+      wsParts['!cols'] = [{ wch: 40 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, wsParts, 'Детали');
+
+      const safeNum = String(order.number || 'заказ').replace(/[\\/:*?"<>|]/g, '_');
+      XLSX.writeFile(wb, `Заказ_${safeNum}.xlsx`);
+      showToast('Файл Excel выгружен', 'success');
+    }
+
+    function isHeaderRow(firstCell) {
+      const s = String(firstCell ?? '').trim().toLowerCase();
+      return s.includes('наименование') || s.includes('изделие') || s.includes('деталь') || s === 'название' || s === 'name';
+    }
+
+    function parseTwoColSheet(rows, isInt = false) {
+      const items = [];
+      rows.forEach((row, idx) => {
+        if (!Array.isArray(row)) return;
+        const name = String(row[0] ?? '').trim();
+        if (!name) return;
+        if (idx === 0 && isHeaderRow(name)) return;
+        const rawQty = parseExcelNumber(row[1], 1);
+        items.push({
+          name,
+          quantity: isInt ? Math.max(1, Math.round(rawQty)) : rawQty,
+        });
+      });
+      return items;
+    }
+
+    async function handleExcelFile(file) {
+      if (!file || !ensureXlsxLoaded()) return;
+      const order = state.orders.find((o) => o.id === state.selectedOrderId);
+      if (!order) {
+        showToast('Сначала выберите заказ', 'error');
+        return;
+      }
+
+      try {
+        const XLSX = window.XLSX;
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+
+        let products = [];
+        let parts = [];
+
+        const findSheet = (keywords) => wb.SheetNames.find((n) => {
+          const low = n.trim().toLowerCase();
+          return keywords.some((k) => low.includes(k));
+        });
+
+        const prodSheetName = findSheet(['издел', 'product']);
+        const partSheetName = findSheet(['детал', 'part']);
+
+        if (prodSheetName || partSheetName) {
+          if (prodSheetName) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[prodSheetName], { header: 1, defval: '' });
+            products = parseTwoColSheet(rows, true);
+          }
+          if (partSheetName) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[partSheetName], { header: 1, defval: '' });
+            parts = parseTwoColSheet(rows, false);
+          }
+        } else if (wb.SheetNames.length > 0) {
+          // Совместимость с файлом из одного листа (включая старый 4-колоночный формат)
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          const header = Array.isArray(rows[0]) ? rows[0].map((c) => String(c ?? '').toLowerCase()) : [];
+          const hasFourCols = rows.some((r) => Array.isArray(r) && String(r[2] ?? '').trim() !== '');
+
+          if (hasFourCols) {
+            const seenProducts = new Map();
+            rows.forEach((row, idx) => {
+              if (!Array.isArray(row)) return;
+              const pName = String(row[0] ?? '').trim();
+              const ptName = String(row[2] ?? '').trim();
+              if (idx === 0 && (isHeaderRow(pName) || isHeaderRow(ptName))) return;
+              if (pName && !seenProducts.has(pName.toLowerCase())) {
+                const pQty = Math.max(1, Math.round(parseExcelNumber(row[1], 1)));
+                seenProducts.set(pName.toLowerCase(), { name: pName, quantity: pQty });
+              }
+              if (ptName) {
+                parts.push({ name: ptName, quantity: parseExcelNumber(row[3], 1) });
+              }
+            });
+            products = Array.from(seenProducts.values());
+          } else if (header[0]?.includes('детал') || state.activeTab === 'parts') {
+            parts = parseTwoColSheet(rows, false);
+          } else {
+            products = parseTwoColSheet(rows, true);
+          }
+        }
+
+        if (products.length === 0 && parts.length === 0) {
+          showToast('В файле не найдено данных для загрузки', 'error');
+          return;
+        }
+
+        const hasExisting = (products.length > 0 && order.products.length > 0) || (parts.length > 0 && order.parts.length > 0);
+        if (hasExisting) {
+          state.pendingImport = { products, parts };
+          document.getElementById('import-message').textContent =
+            `Найдено в файле — изделий: ${products.length}, деталей: ${parts.length}. Добавить к текущему списку или заменить существующие записи?`;
+          openModal('modal-import');
+        } else {
+          await applyImportedData(products, parts, 'append');
+        }
+      } catch (err) {
+        console.error('Ошибка чтения Excel:', err);
+        showToast('Не удалось прочитать файл Excel', 'error');
+      }
+    }
+
+    async function applyImportedData(products, parts, mode = 'append') {
+      const order = state.orders.find((o) => o.id === state.selectedOrderId);
+      if (!order) return;
+
+      const newProducts = products.map((p) => ({ id: uid('prod'), name: p.name, quantity: p.quantity }));
+      const newParts = parts.map((pt) => ({ id: uid('part'), name: pt.name, quantity: pt.quantity }));
+
+      if (mode === 'replace') {
+        if (newProducts.length > 0) order.products = newProducts;
+        if (newParts.length > 0) order.parts = newParts;
+      } else {
+        order.products = [...order.products, ...newProducts];
+        order.parts = [...order.parts, ...newParts];
+      }
+
+      state.pendingImport = null;
+      await saveOrder(order);
+      showToast(`Загружено изделий: ${products.length}, деталей: ${parts.length}`, 'success');
+    }
+
+    // Печать списка изделий и/или списка деталей текущего заказа
+    function printOrderLists(order, mode = 'both') {
+      if (!order) return;
+      const products = Array.isArray(order.products) ? order.products : [];
+      const parts = Array.isArray(order.parts) ? order.parts : [];
+
+      if (mode === 'products' && products.length === 0) {
+        showToast('В заказе нет изделий для печати', 'error');
+        return;
+      }
+      if (mode === 'parts' && parts.length === 0) {
+        showToast('В заказе нет деталей для печати', 'error');
+        return;
+      }
+      if (mode === 'both' && products.length === 0 && parts.length === 0) {
+        showToast('В заказе нет изделий и деталей для печати', 'error');
+        return;
+      }
+
+      const printArea = document.getElementById('print-area');
+      if (!printArea) return;
+
+      const docTitle = mode === 'products'
+        ? 'Список изделий'
+        : (mode === 'parts' ? 'Список деталей' : 'Список изделий и деталей');
+
+      const printedAt = formatDateTime(new Date().toISOString());
+      const dateMeta = order.shipped && order.shippedAt
+        ? `Отгружен: ${formatDate(order.shippedAt)}`
+        : (order.dueDate ? `План отгрузки: ${formatDate(order.dueDate)}` : '');
+
+      const showProducts = (mode === 'products' || mode === 'both') && products.length > 0;
+      const showParts = (mode === 'parts' || mode === 'both') && parts.length > 0;
+      const sumProducts = products.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+      const sumParts = parts.reduce((s, pt) => s + getPartQty(pt), 0);
+
+      const paramCell = (label, value) => `
+        <td>
+          <span class="param-label">${label}</span>
+          <span class="param-value">${value ? escapeHtml(value) : '—'}</span>
+        </td>
+      `;
+
+      printArea.innerHTML = `
+        <div class="print-header">
+          <div>
+            <h1 class="print-title">Заказ ${escapeHtml(order.number)} — ${docTitle}</h1>
+            <div class="print-subtitle">Клиент: ${escapeHtml(order.client)}</div>
+          </div>
+          <div class="print-meta">
+            ${dateMeta ? `<div>${escapeHtml(dateMeta)}</div>` : ''}
+            <div>Дата печати: ${escapeHtml(printedAt)}</div>
+          </div>
+        </div>
+
+        <table class="print-params">
+          <tr>
+            ${paramCell('Тип', order.type)}
+            ${paramCell('Цвет', order.color)}
+            ${paramCell('Кант', order.edge)}
+            ${paramCell('Решетка', order.grille)}
+            ${paramCell('Общее кол-во', order.totalQuantity !== null ? `${order.totalQuantity} шт.` : '')}
+          </tr>
+        </table>
+
+        ${order.note ? `<div class="print-note">${escapeHtml(order.note)}</div>` : ''}
+
+        ${showProducts ? `
+          <div class="print-section">
+            <h2 class="print-section-title">Список изделий</h2>
+            <table class="print-table">
+              <thead>
+                <tr>
+                  <th class="idx">№</th>
+                  <th>Наименование изделия</th>
+                  <th class="num">Количество</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${products.map((p, i) => `
+                  <tr>
+                    <td class="idx">${i + 1}</td>
+                    <td>${escapeHtml(p.name)}</td>
+                    <td class="num">${escapeHtml(p.quantity)} шт.</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2">Итого (позиций: ${products.length})</td>
+                  <td class="num">${escapeHtml(sumProducts)} шт.</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ` : ''}
+
+        ${showParts ? `
+          <div class="print-section">
+            <h2 class="print-section-title">Список деталей</h2>
+            <table class="print-table">
+              <thead>
+                <tr>
+                  <th class="idx">№</th>
+                  <th>Наименование детали</th>
+                  <th class="num">Количество</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${parts.map((pt, i) => `
+                  <tr>
+                    <td class="idx">${i + 1}</td>
+                    <td>${escapeHtml(pt.name)}</td>
+                    <td class="num">${escapeHtml(formatNumber(getPartQty(pt)))}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2">Итого (позиций: ${parts.length})</td>
+                  <td class="num">${escapeHtml(formatNumber(sumParts))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ` : ''}
+      `;
+
+      const prevTitle = document.title;
+      document.title = `Заказ ${order.number} — ${docTitle}`;
+      const cleanup = () => {
+        document.title = prevTitle;
+        printArea.innerHTML = '';
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      setTimeout(() => window.print(), 50);
+    }
+
+    // =========================================================================
+    // 7. ОБРАБОТЧИКИ СОБЫТИЙ
+    // =========================================================================
+
+    function selectOrder(orderId) {
+      state.selectedOrderId = orderId;
+      state.activeTab = 'techcard';
+      closeSidebar();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function bindEvents() {
+      // Вход и выход
+      document.getElementById('form-login')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const login = document.getElementById('login-input').value;
+        const password = document.getElementById('password-input').value;
+        handleLogin(login, password);
+      });
+      document.getElementById('sidebar-user-box')?.addEventListener('click', (e) => {
+        if (e.target.closest('#btn-logout')) handleLogout();
+      });
+
+      // Уведомления
+      document.querySelectorAll('[data-action="open-notifications"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeSidebar();
+          openNotificationsModal();
+        });
+      });
+      document.getElementById('btn-mark-all-read')?.addEventListener('click', () => {
+        markAllNotificationsRead();
+      });
+      document.getElementById('notifications-list')?.addEventListener('click', async (e) => {
+        const item = e.target.closest('[data-notif-id]');
+        if (!item) return;
+        const notifId = item.dataset.notifId;
+        const orderId = item.dataset.orderId;
+        await markNotificationRead(notifId);
+        closeModal('modal-notifications');
+        if (orderId && state.orders.some((o) => o.id === orderId)) {
+          selectOrder(orderId);
+        }
+      });
+
+      // Чат заказа
+      document.getElementById('btn-close-chat')?.addEventListener('click', closeOrderChat);
+      document.getElementById('drawer-chat')?.addEventListener('click', (e) => {
+        if (e.target.id === 'drawer-chat') closeOrderChat();
+      });
+      document.getElementById('form-chat')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        await sendChatMessage(input?.value || '');
+        input?.focus();
+      });
+      document.getElementById('chat-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          document.getElementById('form-chat')?.requestSubmit();
+        }
+      });
+
+      // Навигация и мобильное меню
+      document.getElementById('btn-home')?.addEventListener('click', () => {
+        state.selectedOrderId = null;
+        closeSidebar();
+        render();
+      });
+      document.getElementById('btn-open-sidebar')?.addEventListener('click', openSidebar);
+      document.getElementById('btn-close-sidebar')?.addEventListener('click', closeSidebar);
+      document.getElementById('sidebar-backdrop')?.addEventListener('click', closeSidebar);
+
+      // Кнопки создания нового заказа
+      document.getElementById('btn-new-order')?.addEventListener('click', () => {
+        closeSidebar();
+        openOrderModal(null);
+      });
+      document.getElementById('btn-mobile-new-order')?.addEventListener('click', () => openOrderModal(null));
+
+      // Поиск
+      document.getElementById('search-input')?.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderSidebarOrders();
+      });
+
+      // Фильтры по статусу
+      document.getElementById('status-filters')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-btn');
+        if (!btn) return;
+        state.filter = btn.dataset.filter;
+        renderFilters();
+        renderSidebarOrders();
+      });
+
+      // Сортировка
+      document.getElementById('sort-select')?.addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        state.sortDir = state.sortBy === 'created' ? 'desc' : 'asc';
+        renderFilters();
+        renderSidebarOrders();
+        if (!state.selectedOrderId) renderMain();
+      });
+      document.getElementById('btn-sort-dir')?.addEventListener('click', () => {
+        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        renderFilters();
+        renderSidebarOrders();
+        if (!state.selectedOrderId) renderMain();
+      });
+
+      // Выбор заказа в боковой панели
+      document.getElementById('orders-list')?.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-order-id]');
+        if (!card) return;
+        selectOrder(card.dataset.orderId);
+      });
+
+      // Закрытие модальных окон по кнопке [data-close-modal]
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      // Закрытие модальных окон по клику на фон
+      const modalIds = ['modal-order', 'modal-product', 'modal-confirm', 'modal-import', 'modal-op-comment', 'modal-ship', 'modal-print', 'modal-notifications'];
+      modalIds.forEach((id) => {
+        const modal = document.getElementById(id);
+        modal?.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal(id);
+        });
+      });
+
+      // Закрытие модальных окон по Escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (state.chatOpen) closeOrderChat();
+        modalIds.forEach((id) => {
+          const modal = document.getElementById(id);
+          if (modal && !modal.classList.contains('hidden')) closeModal(id);
+        });
+      });
+
+      // Подтверждение в #modal-confirm
+      document.getElementById('btn-confirm-ok')?.addEventListener('click', async () => {
+        const cb = confirmCallback;
+        closeModal('modal-confirm');
+        if (typeof cb === 'function') await cb();
+      });
+
+      // Переключение комбинированных полей заказа (выбор из списка / ввод вручную)
+      Object.keys(COMBO_FIELDS).forEach((baseId) => {
+        const select = document.getElementById(`${baseId}-select`);
+        if (select) {
+          select.addEventListener('change', () => updateComboVisibility(baseId, true));
+        }
+      });
+
+      // Импорт Excel: выбор файла
+      const excelInput = document.getElementById('excel-import-input');
+      excelInput?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) await handleExcelFile(file);
+      });
+      document.getElementById('btn-import-append')?.addEventListener('click', async () => {
+        const data = state.pendingImport;
+        closeModal('modal-import');
+        if (data) await applyImportedData(data.products, data.parts, 'append');
+      });
+      document.getElementById('btn-import-replace')?.addEventListener('click', async () => {
+        const data = state.pendingImport;
+        closeModal('modal-import');
+        if (data) await applyImportedData(data.products, data.parts, 'replace');
+      });
+
+      // Кнопки печати в модальном окне выбора
+      document.getElementById('btn-print-products')?.addEventListener('click', () => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        closeModal('modal-print');
+        printOrderLists(order, 'products');
+      });
+      document.getElementById('btn-print-parts')?.addEventListener('click', () => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        closeModal('modal-print');
+        printOrderLists(order, 'parts');
+      });
+      document.getElementById('btn-print-both')?.addEventListener('click', () => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        closeModal('modal-print');
+        printOrderLists(order, 'both');
+      });
+
+      // Сохранение комментария к операции
+      document.getElementById('form-op-comment')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+        const opId = document.getElementById('op-comment-id').value;
+        const text = document.getElementById('op-comment-text').value.trim();
+        const op = order.operations.find((o) => o.id === opId);
+        if (!op) return;
+        op.comment = text;
+        closeModal('modal-op-comment');
+        await saveOrder(order);
+        showToast(text ? 'Комментарий сохранён' : 'Комментарий очищен', 'success');
+      });
+
+      document.getElementById('btn-clear-op-comment')?.addEventListener('click', async () => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+        const opId = document.getElementById('op-comment-id').value;
+        const op = order.operations.find((o) => o.id === opId);
+        if (!op) return;
+        op.comment = '';
+        closeModal('modal-op-comment');
+        await saveOrder(order);
+        showToast('Комментарий очищен', 'info');
+      });
+
+      // Сохранение / снятие отгрузки
+      document.getElementById('form-ship')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+        const shipDate = document.getElementById('ship-date').value.trim();
+        if (!shipDate) return;
+        order.shipped = true;
+        order.shippedAt = shipDate;
+        closeModal('modal-ship');
+        await saveOrder(order);
+        showToast(`Заказ отмечен отгруженным (${formatDate(shipDate)})`, 'success');
+      });
+
+      document.getElementById('btn-unship-order')?.addEventListener('click', async () => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+        order.shipped = false;
+        order.shippedAt = '';
+        closeModal('modal-ship');
+        await saveOrder(order);
+        showToast('Отметка об отгрузке снята', 'info');
+      });
+
+      // Сохранение заказа
+      document.getElementById('form-order')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('order-id').value;
+        const number = document.getElementById('order-number').value.trim();
+        const client = getComboValue('order-client');
+        const type = getComboValue('order-type');
+        const color = document.getElementById('order-color').value.trim();
+        const edge = document.getElementById('order-edge').value.trim();
+        const grille = getComboValue('order-grille');
+        const rawTotalQty = document.getElementById('order-total-qty').value.trim();
+        const dueDate = document.getElementById('order-due').value.trim();
+        const note = document.getElementById('order-note').value.trim();
+
+        if (!number || !client) {
+          showToast('Заполните обязательные поля: номер и клиент', 'error');
+          return;
+        }
+
+        const totalQuantity = parseOptionalPositiveInt(rawTotalQty);
+        const existing = id ? state.orders.find((o) => o.id === id) : null;
+
+        if (existing) {
+          const prevStatus = getOrderStats(existing).status;
+          existing.number = number;
+          existing.client = client;
+          existing.type = type;
+          existing.color = color;
+          existing.edge = edge;
+          existing.grille = grille;
+          existing.totalQuantity = totalQuantity;
+          existing.dueDate = dueDate;
+          existing.note = note;
+          existing.operations = syncOperations(existing.operations, grille);
+          const nextStatus = getOrderStats(existing).status;
+          closeModal('modal-order');
+          await saveOrder(existing);
+          if (prevStatus !== 'done' && nextStatus === 'done') {
+            await createNotification({
+              type: 'order_done',
+              order: existing,
+              title: `Заказ ${existing.number} готов`,
+              message: `Статус заказа ${existing.number} (${existing.client}) изменён на «Готово». Обновил: ${state.sessionUser?.name || 'Система'}.`,
+            });
+          }
+          showToast('Заказ обновлён', 'success');
+        } else {
+          const created = normalizeOrder({
+            id: uid('ord'),
+            number,
+            client,
+            type,
+            color,
+            edge,
+            grille,
+            totalQuantity,
+            dueDate,
+            note,
+            createdBy: state.sessionUser?.name || '',
+            shipped: false,
+            shippedAt: '',
+            products: [],
+            parts: [],
+            materials: [],
+            messages: [],
+            createdAt: new Date().toISOString(),
+          });
+          state.selectedOrderId = created.id;
+          state.activeTab = 'techcard';
+          closeModal('modal-order');
+          await saveOrder(created);
+          await createNotification({
+            type: 'order_created',
+            order: created,
+            title: `Новый заказ ${created.number}`,
+            message: `Создан заказ для «${created.client}»${created.totalQuantity !== null ? ` (${created.totalQuantity} шт.)` : ''}. Автор: ${state.sessionUser?.name || 'Система'}.`,
+          });
+          showToast(`Заказ ${created.number} создан`, 'success');
+        }
+      });
+
+      // Сохранение изделия
+      document.getElementById('form-product')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+        const id = document.getElementById('product-id').value;
+        const name = document.getElementById('product-name').value.trim();
+        const quantity = Math.max(1, Math.round(Number(document.getElementById('product-qty').value) || 1));
+        if (!name) return;
+
+        if (id) {
+          const prod = order.products.find((p) => p.id === id);
+          if (prod) {
+            prod.name = name;
+            prod.quantity = quantity;
+          }
+          showToast('Изделие обновлено', 'success');
+        } else {
+          order.products.push({ id: uid('prod'), name, quantity });
+          showToast('Изделие добавлено', 'success');
+        }
+
+        closeModal('modal-product');
+        await saveOrder(order);
+      });
+
+      // Делегирование кликов в основной области
+      const mainContent = document.getElementById('main-content');
+      mainContent?.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-action]');
+        if (!trigger) return;
+        const action = trigger.dataset.action;
+
+        if (action === 'new-order') {
+          openOrderModal(null);
+          return;
+        }
+        if (action === 'select-order') {
+          selectOrder(trigger.dataset.orderId);
+          return;
+        }
+
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+
+        if (action === 'switch-tab') {
+          state.activeTab = trigger.dataset.tab;
+          renderMain();
+          return;
+        }
+        if (action === 'open-chat') {
+          openOrderChat(order.id);
+          return;
+        }
+        if (action === 'ship-order') {
+          openShipModal(order);
+          return;
+        }
+        if (action === 'open-print-modal') {
+          openPrintModal(order);
+          return;
+        }
+        if (action === 'print-products') {
+          printOrderLists(order, 'products');
+          return;
+        }
+        if (action === 'print-parts') {
+          printOrderLists(order, 'parts');
+          return;
+        }
+        if (action === 'edit-order') {
+          openOrderModal(order);
+          return;
+        }
+        if (action === 'delete-order') {
+          askConfirm({
+            title: 'Удалить заказ?',
+            message: `Заказ ${order.number} (${order.client}) будет удалён без возможности восстановления.`,
+            confirmText: 'Удалить',
+            tone: 'danger',
+            onConfirm: async () => {
+              await removeOrder(order.id);
+              showToast(`Заказ ${order.number} удалён`, 'info');
+            },
+          });
+          return;
+        }
+        if (action === 'toggle-op') {
+          const op = order.operations.find((o) => o.id === trigger.dataset.opId);
+          if (!op) return;
+          const nextDone = !op.done;
+          askConfirm({
+            title: nextDone ? 'Отметить операцию выполненной?' : 'Снять отметку о выполнении?',
+            message: nextDone
+              ? `Подтвердите завершение этапа «${op.name}» по заказу ${order.number}.`
+              : `Вернуть этап «${op.name}» по заказу ${order.number} в работу?`,
+            confirmText: nextDone ? 'Готово' : 'Снять отметку',
+            tone: nextDone ? 'success' : 'warning',
+            onConfirm: async () => {
+              const prevStatus = getOrderStats(order).status;
+              op.done = nextDone;
+              op.completedAt = nextDone ? new Date().toISOString() : null;
+              op.completedBy = nextDone ? (state.sessionUser?.name || null) : null;
+              const nextStatus = getOrderStats(order).status;
+              await saveOrder(order);
+              if (prevStatus !== 'done' && nextStatus === 'done') {
+                await createNotification({
+                  type: 'order_done',
+                  order,
+                  title: `Заказ ${order.number} готов`,
+                  message: `Все операции по заказу ${order.number} (${order.client}) выполнены. Завершил: ${state.sessionUser?.name || 'Система'}.`,
+                });
+              }
+              showToast(nextDone ? `Этап «${op.name}» выполнен` : `Отметка снята: «${op.name}»`, nextDone ? 'success' : 'info');
+            },
+          });
+          return;
+        }
+        if (action === 'edit-op-comment') {
+          const op = order.operations.find((o) => o.id === trigger.dataset.opId);
+          if (op) openOpCommentModal(op);
+          return;
+        }
+        if (action === 'download-template') {
+          downloadExcelTemplate();
+          return;
+        }
+        if (action === 'import-excel') {
+          excelInput?.click();
+          return;
+        }
+        if (action === 'export-excel') {
+          exportOrderToExcel(order);
+          return;
+        }
+        if (action === 'add-product') {
+          openProductModal(null);
+          return;
+        }
+        if (action === 'edit-product') {
+          const prod = order.products.find((p) => p.id === trigger.dataset.productId);
+          if (prod) openProductModal(prod);
+          return;
+        }
+        if (action === 'delete-product') {
+          const prod = order.products.find((p) => p.id === trigger.dataset.productId);
+          if (!prod) return;
+          askConfirm({
+            title: 'Удалить изделие?',
+            message: `Удалить «${prod.name}» (${prod.quantity} шт.) из списка изделий?`,
+            confirmText: 'Удалить',
+            tone: 'danger',
+            onConfirm: async () => {
+              order.products = order.products.filter((p) => p.id !== prod.id);
+              await saveOrder(order);
+              showToast('Изделие удалено', 'info');
+            },
+          });
+          return;
+        }
+        if (action === 'delete-part') {
+          const partId = trigger.dataset.partId;
+          order.parts = order.parts.filter((pt) => pt.id !== partId);
+          saveOrder(order);
+          return;
+        }
+        if (action === 'delete-material') {
+          const matId = trigger.dataset.materialId;
+          order.materials = order.materials.filter((m) => m.id !== matId);
+          saveOrder(order);
+          return;
+        }
+      });
+
+      // Делегирование отправки встроенных форм (детали и материалы)
+      mainContent?.addEventListener('submit', async (e) => {
+        const order = state.orders.find((o) => o.id === state.selectedOrderId);
+        if (!order) return;
+
+        if (e.target.matches('[data-add-part-form]')) {
+          e.preventDefault();
+          const form = e.target;
+          const name = form.elements.name.value.trim();
+          const quantity = parseExcelNumber(form.elements.quantity.value, 0);
+          if (!name || quantity <= 0) return;
+          order.parts.push({ id: uid('part'), name, quantity });
+          await saveOrder(order);
+          const nextInput = document.querySelector('[data-add-part-form] input[name="name"]');
+          nextInput?.focus();
+          return;
+        }
+
+        if (e.target.matches('[data-add-material-form]')) {
+          e.preventDefault();
+          const form = e.target;
+          const name = form.elements.name.value.trim();
+          const quantity = parseExcelNumber(form.elements.quantity.value, 0);
+          const unit = form.elements.unit.value || 'шт';
+          if (!name || quantity <= 0) return;
+          order.materials.push({ id: uid('mat'), name, quantity, unit });
+          await saveOrder(order);
+          const nextInput = document.querySelector('[data-add-material-form] input[name="name"]');
+          nextInput?.focus();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. ЗАПУСК ПРИЛОЖЕНИЯ
+    // =========================================================================
+
+    loadSessionUser();
+    bindEvents();
+    renderAuthState();
+    render();
+    initFirebase();
+  </script>
+</body>
+</html>
